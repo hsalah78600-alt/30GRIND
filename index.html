@@ -1659,7 +1659,7 @@ async function afterLogin(user){
       CLOUD.watchPlan(user.uid,p=>{applyPlan(p);render()}).then(u=>C.unsubs.push(u)).catch(()=>{});
     }
     startProfileWatch();
-  }catch(e){toast(_('تعذر الاتصال بالسيرفر'))}
+  }catch(e){toast(_('تعذر الاتصال بالسيرفر'));U.connFail=1}
   render();
 }
 async function ensureCode(){
@@ -2940,7 +2940,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='52';
+const APP_BUILD='53';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -4121,7 +4121,7 @@ try{
 {
   const _al=afterLogin;
   afterLogin=async function(u){
-    if(!u){try{localStorage.removeItem(SESS_K)}catch(e){};C.cached=0;return _al(u)}
+    if(!u){const was=C.cached;try{localStorage.removeItem(SESS_K)}catch(e){};C.cached=0;connErr(false);const r=_al(u);if(was)try{toast(_('انتهت الجلسة، سجّل دخول تاني'))}catch(e){};return r}
     /* نبدأ قراءة البيانات بالتوازي مع قراءة الحساب بدل ما نستنى */
     try{
       if(C.cached&&C.profile&&C.profile.role!=='coach'&&CLOUD&&C.user&&C.user.uid===u.uid&&!(S.owner&&S.owner!==u.uid)){
@@ -4129,12 +4129,83 @@ try{
         CLOUD.readChunks=function(id){CLOUD.readChunks=rc;return id===u.uid?p:rc.call(CLOUD,id)};
       }
     }catch(e){}
+    U.connFail=0;
     try{await _al(u)}finally{C.cached=0;sessSave()}
+    connErr(!!U.connFail);
   };
 }
 setInterval(sessSave,20000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)sessSave()});
 window.addEventListener('pagehide',sessSave);
+
+/* ===== شريط خطأ الاتصال مع إعادة المحاولة ===== */
+function connErr(on){
+  if(!on){sysHide('connb');return}
+  sysBar('connb','<span>'+esc(_('مش قادر يوصل للسيرفر. بياناتك محفوظة على جهازك.'))+'</span><button type="button" id="conngo">'+esc(_('حاول تاني'))+'</button>');
+  const g=document.getElementById('conngo');
+  if(g)g.onclick=()=>{g.disabled=true;g.textContent=_('ثواني…');if(C.user)afterLogin(C.user);else location.reload()};
+}
+window.addEventListener('online',()=>{if(U.connFail&&C.user)afterLogin(C.user)});
+/* ===== تنبيه نسخة جديدة ===== */
+if('serviceWorker' in navigator){
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had||window.__ctl)sysUpdate();window.__ctl=1});
+}
+/* ===== اختصارات الأيقونة: ?a=train / food / coach ===== */
+try{
+  const q=new URLSearchParams(location.search),a=q.get('a');
+  if(a&&['train','food','coach','prog','home','ai','more'].includes(a)){
+    S.tab=a;S.sub=null;q.delete('a');
+    const qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash);
+  }
+}catch(e){}
+/* ===== رابط الخصوصية في شاشة الدخول + زرار تصدير بياناتي ===== */
+function proUi(){
+  const go=document.querySelector('[data-act="authgo"]');
+  if(go&&!document.querySelector('[data-act="legal"]')){
+    const l=document.createElement('button');l.className='linkbtn';l.dataset.act='legal';l.textContent=_('الشروط وسياسة الخصوصية');
+    go.parentNode.appendChild(l);
+  }
+  if(!isCoach()&&!isAdminUser())document.querySelectorAll('[data-act="signout"]').forEach(b=>{
+    const host=b.parentNode;if(!host||host.querySelector('[data-act="export"]'))return;
+    const x=document.createElement('button');x.className='btn line block';x.style.marginTop='10px';x.dataset.act='export';x.textContent='⬇ '+_('تنزيل نسخة من بياناتي');
+    const d=host.querySelector('[data-act="delacct"]');if(d)host.insertBefore(x,d);else host.appendChild(x);
+  });
+}
+{const r0=render;render=function(){const x=r0.apply(this,arguments);try{proUi()}catch(e){}return x};
+ const a0=renderCoachApp;renderCoachApp=function(){const x=a0.apply(this,arguments);try{proUi()}catch(e){}return x}}
+/* ===== تقرير أداء العملاء للمدرب ===== */
+function riskOf(c){
+  const s=c.summary||{},a=s.adh&&typeof s.adh.all==='number'?s.adh.all:null,idle=bcIdle(c);
+  let r=0;const why=[];
+  if(idle===null){r+=3;why.push(_('ما سجّلش أي نشاط'))}
+  else if(idle>=7){r+=3;why.push(_('غايب')+' '+idle+' '+_n(idle,' يوم'))}
+  else if(idle>=3){r+=1;why.push(_('غايب')+' '+idle+' '+_n(idle,' يوم'))}
+  if(a!==null){if(a<40){r+=2;why.push(_('التزام ضعيف'))}else if(a<70)r+=1}
+  if(bcExp(c)){r+=2;why.push(_('اشتراكه على وشك الانتهاء'))}
+  return{r,a,idle,why,lv:r>=4?2:r>=2?1:0};
+}
+function perfCard(){
+  if(!isCoach())return '';
+  const L=(C.clients||[]).filter(c=>accState(c)==='active');
+  if(L.length<2)return '';
+  const R=L.map(c=>Object.assign({c},riskOf(c)));
+  const withA=R.filter(x=>x.a!==null),avg=withA.length?Math.round(withA.reduce((t,x)=>t+x.a,0)/withA.length):null;
+  const hi=R.filter(x=>x.lv===2).length,md=R.filter(x=>x.lv===1).length;
+  const dot=lv=>lv===2?'🔴':lv===1?'🟠':'🟢';
+  const row=(x,wa)=>{
+    const c=x.c,msg=bcPreset('idle').replace(/\{name\}/g,(c.name||'').split(' ')[0]).replace(/\{days\}/g,x.idle===null?'—':x.idle);
+    const w=wa&&phOk(c.phone)?'<a class="btn alt sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+phDig(c.phone)+'?text='+encodeURIComponent(msg)+'">💬</a>':'';
+    return '<div class="item" style="gap:8px"><div class="grow"><b>'+dot(x.lv)+' '+esc(c.name||_('عميل'))+'</b><div class="muted" style="font-size:12px">'+(x.a!==null?_('الالتزام')+' '+x.a+'%':_('مفيش بيانات التزام'))+(x.why.length?' · '+esc(x.why.join('، ')):'')+'</div></div>'+w+'<button class="btn line sm" data-act="copen" data-id="'+esc(c.uid)+'">'+_('فتح')+'</button></div>'};
+  const risky=R.filter(x=>x.lv>0).sort((p,q)=>q.r-p.r||(q.idle||99)-(p.idle||99)).slice(0,10);
+  const best=withA.slice().sort((p,q)=>q.a-p.a).slice(0,5);
+  let h='<div class="card"><h3 style="margin:0 0 8px">'+esc(_('أداء العملاء'))+'</h3><div class="grid3" style="margin-bottom:10px"><div class="stat"><b>'+(avg===null?'—':avg+'%')+'</b><span>'+esc(_('متوسط الالتزام'))+'</span></div><div class="stat"><b style="color:var(--danger)">'+hi+'</b><span>'+esc(_('خطر عالي'))+'</span></div><div class="stat"><b>'+md+'</b><span>'+esc(_('محتاج انتباه'))+'</span></div></div>';
+  if(risky.length)h+='<div class="muted" style="margin:6px 0">'+esc(_('معرّضين يسيبوا الاشتراك'))+'</div><div class="stack">'+risky.map(x=>row(x,true)).join('')+'</div>';
+  else h+='<div class="muted">'+esc(_('كل عملائك ماشيين كويس 👏'))+'</div>';
+  if(best.length)h+='<div class="muted" style="margin:12px 0 6px">'+esc(_('الأكثر التزامًا'))+'</div><div class="stack">'+best.map(x=>row(x,false)).join('')+'</div>';
+  return h+'</div>';
+}
+(function(){const o=coachTools;coachTools=function(){const b=o();return b?perfCard()+b:b}})();
 
 /* ================= init ================= */
 $('#today').textContent=AR(new Date(),{weekday:'long',day:'numeric',month:'long'});

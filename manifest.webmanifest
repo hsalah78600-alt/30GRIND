@@ -34,5 +34,46 @@
     "fitness",
     "lifestyle"
   ],
-  "prefers_related_applications": false
+  "prefers_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "تمرين",
+      "short_name": "تمرين",
+      "description": "افتح تبويب التمرين",
+      "url": "./?a=train",
+      "icons": [
+        {
+          "src": "fm7-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "الأكل",
+      "short_name": "الأكل",
+      "description": "سجّل وجباتك",
+      "url": "./?a=food",
+      "icons": [
+        {
+          "src": "fm7-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "رسايل مدربي",
+      "short_name": "مدربي",
+      "description": "كلّم مدربك",
+      "url": "./?a=coach",
+      "icons": [
+        {
+          "src": "fm7-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }
