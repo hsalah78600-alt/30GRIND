@@ -302,7 +302,7 @@ const exName=id=>(exOf(id)||{n:id}).n;
 /* ================= state ================= */
 function defState(){return{v:2,wu:'ml',updated:0,tab:'home',sub:null,
   profile:{name:'',sex:'m',age:25,height:175,weight:75,act:1.55,goal:'maintain',program:'ppl',rest:90,waterL:2.5,weekGoal:4,targetWeight:''},
-  workouts:[],cardio:[],routines:[],customEx:[],meals:{},water:{},sleep:{},mood:{},weights:[],measures:[],checkins:[],
+  workouts:[],cardio:[],routines:[],customEx:[],meals:{},water:{},sleep:{},mood:{},weights:[],measures:[],checkins:[],dnotes:{},
   habits:{list:DEF_HABITS.map((o,i)=>Object.assign({id:'h'+i},o)),log:{},val:{}},favFoods:[],customFoods:[],ach:{},settings:{theme:'auto'},active:null};}
 const pf=v=>parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,٫،]/g,'.'));
 function migWater(T){
@@ -393,7 +393,7 @@ function setSync(){
 }
 function buildChunks(){
   const c={};
-  c.core={updated:S.updated,wu:S.wu,profile:S.profile,routines:S.routines,customEx:S.customEx,water:S.water,sleep:S.sleep,mood:S.mood,weights:S.weights,measures:S.measures,checkins:S.checkins||[],habits:S.habits,favFoods:S.favFoods,customFoods:S.customFoods,ach:S.ach,settings:S.settings};
+  c.core={updated:S.updated,wu:S.wu,profile:S.profile,routines:S.routines,customEx:S.customEx,water:S.water,sleep:S.sleep,mood:S.mood,weights:S.weights,measures:S.measures,checkins:S.checkins||[],dnotes:S.dnotes||{},habits:S.habits,favFoods:S.favFoods,customFoods:S.customFoods,ach:S.ach,settings:S.settings};
   S.workouts.forEach(w=>{const k='w-'+w.date.slice(0,7);(c[k]=c[k]||{items:[]}).items.push(w)});
   S.cardio.forEach(w=>{const k='c-'+w.date.slice(0,7);(c[k]=c[k]||{items:[]}).items.push(w)});
   Object.keys(S.meals).forEach(d=>{if(!S.meals[d].length)return;const k='m-'+d.slice(0,7);(c[k]=c[k]||{days:{}}).days[d]=S.meals[d]});
@@ -430,7 +430,7 @@ async function runSync(){
 }
 function applyChunksTo(T,docs){
   const core=docs.core;if(!core)return false;
-  ['profile','routines','customEx','water','sleep','mood','weights','measures','checkins','habits','favFoods','customFoods','ach','settings'].forEach(k=>{if(core[k]!==undefined)T[k]=core[k]});
+  ['profile','routines','customEx','water','sleep','mood','weights','measures','checkins','dnotes','habits','favFoods','customFoods','ach','settings'].forEach(k=>{if(core[k]!==undefined)T[k]=core[k]});
   T.profile=Object.assign(defState().profile,T.profile);
   T.wu=core.wu||'cups';if(T.wu!=='ml'&&!(+T.profile.waterGoal>0)){const pg=core.profile&&+core.profile.waterGoal;T.profile.waterGoal=pg>0?pg:8}migWater(T);
   T.updated=core.updated||0;
@@ -1416,7 +1416,7 @@ async function doReset(){
   catch(e){U.authErr=AUTHERR[e&&e.code]||_('تعذر الإرسال')}
   U.authBusy=false;render()}
 (function(){const v0=vAuth;vAuth=function(){return U.authMode==='reset'?resetHtml():v0.apply(this,arguments)}})();
-function pwUi(){document.querySelectorAll('[data-act="signout"]').forEach(b=>{if(b.previousElementSibling&&b.previousElementSibling.dataset&&b.previousElementSibling.dataset.act==='pwchange')return;
+function pwUi(){document.querySelectorAll('[data-act="signout"]').forEach(b=>{if(b.parentNode.querySelector('[data-act="pwchange"]'))return;
   const n=document.createElement('button');n.className='btn line block';n.style.marginBottom='10px';n.dataset.act='pwchange';n.textContent=_('تغيير الباسورد');b.parentNode.insertBefore(n,b)})}
 
 /* ---- coach "custom item" form: auto calories/macros per 100 + amount ---- */
@@ -1798,7 +1798,7 @@ function vClientDetail(){
   const days=[];for(let i=6;i>=0;i--){const dd=new Date();dd.setDate(dd.getDate()-i);days.push(dd)}
   const DN=[_('أحد'),_('اثنين'),_('ثلاثاء'),_('أربع'),_('خميس'),_('جمعة'),_('سبت')];
   h+=_('<div class="card"><h3>حجم التمرين آخر 7 أيام (كجم)</h3>')+bars(days.map(x=>T.workouts.filter(w=>w.date===dkey(x)).reduce((a,w)=>a+w.volume,0)),days.map(x=>DN[x.getDay()]),6)+'</div>';
-  h+=_('<div class="card"><h3>آخر تمارين</h3>')+(T.workouts.length?T.workouts.slice().reverse().slice(0,8).map(w=>'<div class="item"><div class="grow"><b>'+esc(w.name)+'</b>'+(w.prs?' <span class="pill">'+w.prs+_n(w.prs,' رقم قياسي</span>'):'')+'<div class="muted">'+esc(fmtDate(w.date))+' · '+w.dur+_(' دقيقة · ')+w.sets+_n(w.sets,' مجموعة · ')+fmt(w.volume)+_(' كجم</div><div class="muted">')+w.exercises.map(e=>esc(exN(e.ex))+' '+e.sets.map(x=>(x.kg||0)+'×'+(x.reps||0)).slice(0,4).join(_('، '))).join('<br>')+'</div>'+(w.note?'<div>'+esc(w.note)+'</div>':'')+'</div></div>').join(''):_('<div class="muted">مفيش تمارين لسه.</div>'))+'</div>';
+  h+=_('<div class="card"><h3>آخر تمارين</h3>')+(T.workouts.length?T.workouts.slice().reverse().slice(0,8).map(w=>'<div class="item"><div class="grow"><b>'+esc(w.name)+'</b>'+(w.prs?' <span class="pill">'+w.prs+_n(w.prs,' رقم قياسي</span>'):'')+'<div class="muted">'+esc(fmtDate(w.date))+' · '+w.dur+_(' دقيقة · ')+w.sets+_n(w.sets,' مجموعة · ')+fmt(w.volume)+_(' كجم</div><div class="muted">')+w.exercises.map(e=>esc(exN(e.ex))+' '+e.sets.map(x=>(x.kg||0)+'×'+(x.reps||0)).slice(0,4).join(_('، '))).join('<br>')+'</div>'+(w.note?'<div class="wnote" style="margin-top:4px">📝 '+esc(w.note)+'</div>':'')+'</div></div>').join(''):_('<div class="muted">مفيش تمارين لسه.</div>'))+'</div>';
   if(T.cardio.length)h+=_('<div class="card"><h3>كارديو</h3>')+T.cardio.slice().reverse().slice(0,5).map(x=>'<div class="item"><div class="grow"><b>'+esc((CARDIO.find(k=>k[0]===x.type)||[0,x.type])[1])+'</b><div class="muted">'+esc(fmtDate(x.date))+' · '+x.min+_(' دقيقة')+(x.km?' · '+x.km+_(' كم'):'')+' · '+fmt(x.kcal)+_(' سعر</div></div></div>')).join('')+'</div>';
   const kc=days.map(x=>Math.round(sumDay(T.meals,dkey(x)).k));
   const logged=days.filter(x=>(T.meals[dkey(x)]||[]).length);
@@ -1871,7 +1871,7 @@ async function saveClientPlan(){
   const num=v=>{const n=pf(v);return n>0?n:0};
   const tg=e.targets||{};
   const plan={updated:Date.now(),targets:{kcal:num(tg.kcal),p:num(tg.p),c:num(tg.c),f:num(tg.f),waterL:num(tg.waterL)},weekGoal:num(e.weekGoal),
-    trainDays:e.trainDays||[],note:(e.note||'').trim(),
+    trainDays:e.trainDays||[],note:(e.note||'').trim(),vipNote:(e.vipNote||'').trim().slice(0,600),
     meals:(e.meals||[]).map(x=>({id:x.id,meal:x.meal,name:x.name,fid:x.fid||'',g:+x.g||0,u:x.u||'',k:+x.k||0,p:+x.p||0,c:+x.c||0,f:+x.f||0,q:String(x.q||'').slice(0,40),est:x.est?1:0})),program:null};
   const pg=e.program;
   if(pg&&pg.days.length){
@@ -2630,7 +2630,7 @@ FX.delgo=async function(d,t){
 /* put “privacy” + “delete account” under every sign-out button */
 function accUi(){
   document.querySelectorAll('[data-act="signout"]').forEach(b=>{
-    const host=b.parentNode;if(!host||host.querySelector('[data-act="delacct"]'))return;
+    const host=b.parentNode;if(!host||host.querySelector('[data-act="delacct"]')||host.querySelector('[data-act="legal"]'))return;
     const l=document.createElement('button');l.className='linkbtn';l.dataset.act='legal';l.textContent=_('الشروط وسياسة الخصوصية');
     host.appendChild(l);
     if(!isAdminUser()&&C.user){const x=document.createElement('button');x.className='btn danger block';x.style.marginTop='10px';x.dataset.act='delacct';x.textContent=_('حذف حسابي وبياناتي');host.appendChild(x)}
@@ -2940,7 +2940,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='53';
+const APP_BUILD='54';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -4206,6 +4206,176 @@ function perfCard(){
   return h+'</div>';
 }
 (function(){const o=coachTools;coachTools=function(){const b=o();return b?perfCard()+b:b}})();
+
+/* ===== حسابي: كروت قابلة للطي علشان الصفحة متبقاش طويلة ===== */
+(function(){
+  const st=document.createElement('style');
+  st.textContent='.card.fold>h3.fh{cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin:0;-webkit-tap-highlight-color:transparent}.card.fold>h3.fh::after{content:"▾";font-size:15px;opacity:.6;transition:transform .2s}.card.fold:not(.open)>*:not(h3.fh){display:none!important}.card.fold.open>h3.fh{margin-bottom:10px}.card.fold.open>h3.fh::after{transform:rotate(180deg)}';
+  document.head.appendChild(st);
+})();
+U.accOpen=U.accOpen||{};
+function foldUi(){
+  if(window.__noFold)return;
+  const m=document.getElementById('main');if(!m)return;
+  const h=m.querySelector(':scope > h2');if(!h||h.textContent.trim()!==_('حسابي'))return;
+  m.querySelectorAll(':scope > .card').forEach(c=>{
+    if(c.classList.contains('fold'))return;
+    const t=c.querySelector(':scope > h3');if(!t)return;
+    const k=t.textContent.trim();
+    c.classList.add('fold');t.classList.add('fh');t.setAttribute('role','button');t.tabIndex=0;
+    if(U.accOpen[k])c.classList.add('open');
+    t.setAttribute('aria-expanded',c.classList.contains('open')?'true':'false');
+  });
+}
+function foldTog(t){
+  const c=t.parentNode;c.classList.toggle('open');
+  const o=c.classList.contains('open');U.accOpen[t.textContent.trim()]=o;t.setAttribute('aria-expanded',o?'true':'false');
+}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('h3.fh');if(t)foldTog(t)});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('h3.fh')){e.preventDefault();foldTog(e.target)}});
+{const r0=render;render=function(){const x=r0.apply(this,arguments);try{foldUi()}catch(e){}return x};
+ const a0=renderCoachApp;renderCoachApp=function(){const x=a0.apply(this,arguments);try{foldUi()}catch(e){}return x}}
+{let tm=0;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(()=>{try{foldUi()}catch(e){}},60)}).observe(document.body,{childList:true,subtree:true})}
+
+/* ===== عملاء عاديين / VIP + ملاحظات الأكل والتمرين + تكرار اليوم ===== */
+const isVip=p=>!!p&&p.tier==='vip';
+const dn=()=>S.dnotes||(S.dnotes={});
+const wnDate=k=>{try{return fmtD?fmtD(k):k}catch(e){return k}};
+/* ---------- المدرب: نوع العميل ---------- */
+function tierCard(c){
+  const v=isVip(c);
+  return '<div class="card"><div class="row sp"><h3 style="margin:0">'+esc(_('نوع العميل'))+'</h3><span class="row" style="gap:6px"><button class="chip'+(!v?' on':'')+'" data-act="settier" data-v="reg">'+esc(_('عميل عادي'))+'</button><button class="chip'+(v?' on':'')+'" data-act="settier" data-v="vip">⭐ VIP</button></span></div></div>';
+}
+function dnotesCard(T){
+  const o=(T&&T.dnotes)||{},ks=Object.keys(o).filter(k=>o[k]&&o[k].f).sort().reverse().slice(0,7);
+  if(!ks.length)return '';
+  return '<div class="card"><h3 style="margin:0 0 8px">📝 '+esc(_('ملاحظات الأكل من العميل'))+'</h3>'+ks.map(k=>'<div class="item"><div class="grow"><div class="muted" style="font-size:12px">'+esc(fmtDate(k))+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(o[k].f)+'</div></div></div>').join('')+'</div>';
+}
+(function(){
+  const o=vClientDetail;
+  vClientDetail=function(){
+    let h=o.apply(this,arguments);
+    try{const d=U.cc&&U.cc.detail,c=U.cc&&U.cc.sel;if(d&&d.T&&c){const x=tierCard(c)+dnotesCard(d.T),m='<div class="card"><div class="row sp"><h3 style="margin:0">';const k=h.indexOf(m);h=k>-1?h.slice(0,k)+x+h.slice(k):h+x}}catch(e){}
+    return h;
+  };
+  const p0=vPlanEditor;
+  vPlanEditor=function(){
+    let h=p0.apply(this,arguments);
+    try{const c=U.cc&&U.cc.sel;if(c&&isVip(c)){
+      const e=U.cc.edit||{};
+      const x='<div class="card"><h3>⭐ '+esc(_('رسالة VIP للعميل'))+'</h3><div class="muted" style="margin:2px 0 8px;font-size:13px">'+esc(_('بتظهر للعميل ده بس في صفحته الرئيسية.'))+'</div><textarea id="cf_vip" data-cf="vipNote" maxlength="600" aria-label="'+esc(_('رسالة VIP للعميل'))+'">'+esc(e.vipNote!==undefined?e.vipNote:((U.cc.detail&&U.cc.detail.plan&&U.cc.detail.plan.vipNote)||''))+'</textarea></div>';
+      const m='<button class="btn block" data-act="cplansave"',k=h.indexOf(m);h=k>-1?h.slice(0,k)+x+h.slice(k):h+x}}catch(e){}
+    return h;
+  };
+  const t0=coachTools;
+  coachTools=function(){
+    const b=t0();if(!b||!C.user)return b;
+    const v=(C.profile&&C.profile.vipMsg)||'';
+    return b+'<div class="card"><h3>⭐ '+esc(_('رسالة لكل عملاء VIP'))+'</h3><div class="muted" style="margin:2px 0 8px;font-size:13px">'+esc(_('بتظهر لعملاء VIP بس في صفحتهم الرئيسية.'))+'</div><textarea id="vipmsg" maxlength="600" rows="3" aria-label="'+esc(_('رسالة لكل عملاء VIP'))+'">'+esc(v)+'</textarea><button class="btn block" style="margin-top:8px" data-act="vipmsgsave">'+esc(_('حفظ الرسالة'))+'</button></div>';
+  };
+  const c0=vClients;
+  vClients=function(){
+    const f=U.tierF||'all',nv=C.clients.filter(c=>isVip(c)&&!c.blocked).length;
+    if(!nv&&f==='all')return c0();
+    const all=C.clients;let h;
+    if(f!=='all')C.clients=all.filter(c=>c.blocked||(f==='vip')===isVip(c));
+    try{h=c0()}finally{C.clients=all}
+    const reg=all.filter(c=>!isVip(c)&&!c.blocked).length;
+    const bt=(v,t)=>'<button class="chip'+(f===v?' on':'')+'" data-act="tierf" data-v="'+v+'">'+t+'</button>';
+    return '<div class="chips" style="margin:0 0 10px">'+bt('all',esc(_('الكل')))+bt('reg',esc(_('عميل عادي'))+' '+reg)+bt('vip','⭐ VIP '+nv)+'</div>'+h;
+  };
+})();
+FX.settier=function(d){
+  const c=U.cc&&U.cc.sel;if(!c||!['vip','reg'].includes(d.v))return;
+  if((c.tier||'reg')===d.v)return;
+  CLOUD.setProfile(c.uid,{tier:d.v}).then(()=>{c.tier=d.v;const x=C.clients.find(y=>y.uid===c.uid);if(x)x.tier=d.v;toast(d.v==='vip'?_('اتحوّل لعميل VIP'):_('اتحوّل لعميل عادي'));renderCoachApp()}).catch(()=>toast(_('مش قادر يحفظ دلوقتي')));
+};
+FX.tierf=function(d){U.tierF=d.v;renderCoachApp()};
+FX.vipmsgsave=function(){
+  const v=(($('#vipmsg')||{}).value||'').trim().slice(0,600);
+  CLOUD.setProfile(C.user.uid,{vipMsg:v}).then(()=>{C.profile.vipMsg=v;toast(_('اتحفظت'))}).catch(()=>toast(_('مش قادر يحفظ دلوقتي')));
+};
+/* ---------- شارة VIP في قايمة العملاء + كارت VIP عند العميل ---------- */
+function vipUi(){
+  if(isCoach()){
+    document.querySelectorAll('[data-act="copen"][data-id]').forEach(b=>{
+      if(b.querySelector('.vipb'))return;
+      const c=C.clients.find(x=>x.uid===b.dataset.id);if(!c||!isVip(c))return;
+      const nm=b.querySelector('b');if(nm)nm.insertAdjacentHTML('afterend',' <span class="pill vipb">⭐ VIP</span>');
+    });
+    return;
+  }
+  if(!isVip(C.profile)||S.tab!=='home')return;
+  const dc=document.querySelector('.dcoach');if(!dc||document.querySelector('.vipcard'))return;
+  const pl=(typeof activePlan==='function'&&activePlan())||{},msgs=[];
+  if(pl.vipNote)msgs.push(pl.vipNote);
+  if(C.coach&&C.coach.vipMsg)msgs.push(C.coach.vipMsg);
+  const h='<div class="card vipcard" style="border:1px solid var(--accent)"><b>⭐ '+esc(_('عميل VIP'))+'</b>'+msgs.map(m=>'<div style="margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere">'+esc(m)+'</div>').join('')+'</div>';
+  dc.insertAdjacentHTML('beforebegin',h);
+}
+/* ---------- ملاحظات الأكل ---------- */
+function foodNoteCard(){
+  if(isCoach())return '';
+  const v=(dn()[dkey()]||{}).f||'';
+  return '<div class="card"><h3>📝 '+esc(_('ملاحظات الأكل'))+'</h3><div class="muted" style="margin:2px 0 8px;font-size:13px">'+esc(_('اكتب أي عوائق: وجبة ما أكلتهاش، بدّلت حاجة، جعان، حاسس بتعب…'))+'</div><textarea id="fnotef" rows="3" maxlength="500" aria-label="'+esc(_('ملاحظات الأكل'))+'">'+esc(v)+'</textarea><button class="btn block" style="margin-top:8px" data-act="fnotesave">'+esc(C.profile&&C.profile.coachId?_('حفظ وإرسال للمدرب'):_('حفظ الملاحظة'))+'</button></div>';
+}
+(function(){
+  const f0=vFood;
+  vFood=function(){
+    let h=f0.apply(this,arguments);
+    try{const m=_('<h2>أضف وجبة</h2>'),k=h.indexOf(m);const c=foodNoteCard();h=k>-1?h.slice(0,k)+c+h.slice(k):h+c}catch(e){}
+    return h;
+  };
+})();
+FX.fnotesave=function(){
+  const v=(($('#fnotef')||{}).value||'').trim().slice(0,500),k=dkey(),o=dn();
+  if(v)o[k]={f:v,ts:Date.now()};else delete o[k];
+  Object.keys(o).sort().slice(0,-45).forEach(x=>delete o[x]);
+  save();toast(_('اتحفظت ملاحظتك'));
+  try{if(v&&C.profile&&C.profile.coachId)pushNotify(C.profile.coachId,_('ملاحظة أكل من ')+(C.profile.name||S.profile.name||_('العميل')),v.slice(0,120),'fn')}catch(e){}
+};
+/* ---------- ملاحظة آخر التمرين للمدرب ---------- */
+(function(){
+  const f0=finishAndSave;
+  finishAndSave=function(){
+    const n=(($('#fnote')||{}).value||'').trim();
+    const r=f0.apply(this,arguments);
+    try{if(n&&C.profile&&C.profile.coachId)pushNotify(C.profile.coachId,_('ملاحظة تمرين من ')+(C.profile.name||S.profile.name||_('العميل')),n.slice(0,120),'wn')}catch(e){}
+    return r;
+  };
+})();
+function noteUi(){
+  const l=document.querySelector('label[for="fnote"]');
+  if(l&&!l.dataset.n){l.dataset.n=1;l.textContent=_('ملاحظة للمدرب (اختياري)');const t=document.getElementById('fnote');if(t)t.placeholder=_('أي عوائق؟ ألم، تمرين صعب، وقت ضيّق…')}
+}
+/* ---------- تكرار تمرين اليوم بأرقام آخر مرة ---------- */
+const lastByName=n=>{for(let i=S.workouts.length-1;i>=0;i--)if(S.workouts[i].name===n)return S.workouts[i];return null};
+FX.repday=function(d){
+  const {pr}=nextDay(),day=pr.days[+d.i];if(!day)return;
+  const w=lastByName(day.n);
+  if(!w){startWorkout(day.n,day.ex,pr.sets);return}
+  const ids=day.ex.slice();w.exercises.forEach(e=>{if(!ids.includes(e.ex))ids.push(e.ex)});
+  startWorkout(day.n,ids,pr.sets);
+  S.active.exercises.forEach(e=>{
+    const src=w.exercises.find(x=>x.ex===e.ex);
+    if(src&&src.sets.length)e.sets=src.sets.map(s=>({kg:s.kg||'',reps:s.reps||'',done:false}));
+  });
+  saveLocal();render();toast(_('جاهز بأرقام آخر مرة. عدّل الأوزان والعدّات وكمّل'));
+};
+function repUi(){
+  if(S.active||isCoach()||S.tab!=='train')return;
+  const {pr}=nextDay();
+  document.querySelectorAll('button[data-act="start"][data-i]').forEach(b=>{
+    const card=b.closest('.card');if(!card||card.querySelector('[data-act="repday"]'))return;
+    const day=pr.days[+b.dataset.i];if(!day)return;
+    const w=lastByName(day.n);if(!w)return;
+    card.insertAdjacentHTML('beforeend','<div style="margin-top:10px"><button class="btn alt block sm" data-act="repday" data-i="'+b.dataset.i+'">🔁 '+esc(_('كرّر آخر مرة'))+' · '+esc(fmtDate(w.date))+'</button></div>');
+  });
+}
+function vipAll(){try{vipUi()}catch(e){}try{noteUi()}catch(e){}try{repUi()}catch(e){}}
+{const r0=render;render=function(){const x=r0.apply(this,arguments);vipAll();return x};
+ const a0=renderCoachApp;renderCoachApp=function(){const x=a0.apply(this,arguments);vipAll();return x}}
+{let tm=0;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(vipAll,60)}).observe(document.body,{childList:true,subtree:true})}
 
 /* ================= init ================= */
 $('#today').textContent=AR(new Date(),{weekday:'long',day:'numeric',month:'long'});
