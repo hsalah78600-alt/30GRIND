@@ -199,6 +199,11 @@ nav.tabs svg{width:22px;height:22px}
   <input type="file" id="impf" accept=".json,application/json" hidden>
 </div>
 
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
 <script src="firebase-config.js"></script>
 <script type="module" src="cloud.js"></script>
 <script src="foods.js"></script>
@@ -2932,7 +2937,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='51';
+const APP_BUILD='52';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -4088,6 +4093,45 @@ function dietBox(L){
   };
   const a=render;render=function(){const x=a.apply(this,arguments);try{add()}catch(e){}return x};
 })();
+
+/* ===== فتح سريع: يعرض آخر حالة محفوظة فورًا ويأكد الدخول ويحدّث البيانات في الخلفية ===== */
+const SESS_K='gr.sess';
+function sessSave(){
+  try{
+    if(!C.user||!C.profile||C.cached)return;
+    const pr=Object.assign({},C.profile);
+    if(pr.avatar&&String(pr.avatar).length>40000)delete pr.avatar;
+    const o={user:{uid:C.user.uid,email:C.user.email},profile:pr,ts:Date.now()};
+    if(pr.role==='coach'&&Array.isArray(C.clients)&&C.clients.length){
+      const cl=C.clients.map(x=>{const y=Object.assign({},x);if(y.avatar&&String(y.avatar).length>20000)delete y.avatar;return y});
+      const s=JSON.stringify(cl);if(s.length<600000)o.clients=cl;
+    }
+    localStorage.setItem(SESS_K,JSON.stringify(o));
+  }catch(e){}
+}
+try{
+  const o=JSON.parse(localStorage.getItem(SESS_K)||'null');
+  if(o&&o.user&&o.user.uid&&o.profile&&(!S.owner||S.owner===o.user.uid||o.profile.role==='coach')){
+    C.user=o.user;C.profile=o.profile;C.clients=Array.isArray(o.clients)?o.clients:[];C.cached=1;
+  }
+}catch(e){}
+{
+  const _al=afterLogin;
+  afterLogin=async function(u){
+    if(!u){try{localStorage.removeItem(SESS_K)}catch(e){};C.cached=0;return _al(u)}
+    /* نبدأ قراءة البيانات بالتوازي مع قراءة الحساب بدل ما نستنى */
+    try{
+      if(C.cached&&C.profile&&C.profile.role!=='coach'&&CLOUD&&C.user&&C.user.uid===u.uid&&!(S.owner&&S.owner!==u.uid)){
+        const rc=CLOUD.readChunks,p=rc.call(CLOUD,u.uid);p.catch(()=>{});
+        CLOUD.readChunks=function(id){CLOUD.readChunks=rc;return id===u.uid?p:rc.call(CLOUD,id)};
+      }
+    }catch(e){}
+    try{await _al(u)}finally{C.cached=0;sessSave()}
+  };
+}
+setInterval(sessSave,20000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sessSave()});
+window.addEventListener('pagehide',sessSave);
 
 /* ================= init ================= */
 $('#today').textContent=AR(new Date(),{weekday:'long',day:'numeric',month:'long'});

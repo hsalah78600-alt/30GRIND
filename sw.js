@@ -1,5 +1,5 @@
 /* Hassanfit service worker: يخلّي التطبيق يفتح بدون إنترنت، ويجيب النسخة الجديدة لما يكون في نت. */
-const CACHE = 'hassanfit-v51';
+const CACHE = 'hassanfit-v52';
 const SHELL = ['./', 'index.html', 'cloud.js', 'firebase-config.js', 'push-config.js', 'manifest.webmanifest', 'foods.js', 'lang-en.js', 'exercises.js',
   'fm7-192.png', 'fm7-512.png', 'fm7-touch.png'];
 
@@ -22,13 +22,20 @@ self.addEventListener('fetch', e => {
   if (url.hostname.endsWith('firebaseio.com') || url.hostname.endsWith('identitytoolkit.googleapis.com')) return;
 
   if (url.origin === location.origin) {
-    /* ملفات التطبيق: النت أولا، ولو مفيش نت من الكاش */
-    e.respondWith(
+    /* ملفات التطبيق: النت أولا، بس لو اتأخر أكتر من ثانيتين ونص نفتح من الكاش علشان الفتح يبقى سريع */
+    const fromCache = () => caches.match(req).then(r => r || caches.match('index.html'));
+    const job = new Promise(resolve => {
+      let done = false;
+      const fin = r => { if (!done && r) { done = true; resolve(r); } };
+      const t = setTimeout(() => { fromCache().then(fin); }, 2500);
       fetch(req).then(res => {
+        clearTimeout(t);
         if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-        return res;
-      }).catch(() => caches.match(req).then(r => r || caches.match('index.html')))
-    );
+        fin(res);
+      }).catch(() => { clearTimeout(t); fromCache().then(r => { if (!done) { done = true; resolve(r || Response.error()); } }); });
+    });
+    e.respondWith(job);
+    e.waitUntil(job.catch(() => {}));
     return;
   }
   /* الخطوط ومكتبات Firebase: من الكاش لو موجودة وتتحدّث في الخلفية */

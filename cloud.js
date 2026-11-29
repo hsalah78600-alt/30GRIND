@@ -251,4 +251,6 @@ const Cloud = {
 };
 
 window.Cloud = Cloud;
+/* نبدأ تحميل مكتبات Firebase فورًا بدل ما نستنى أول استخدام */
+if (configured) sdk().catch(() => {});
 window.dispatchEvent(new Event('cloud-ready'));
