@@ -1,6 +1,6 @@
 {
-  "name": "30 GRIND",
-  "short_name": "30 GRIND",
+  "name": "99 RYZE",
+  "short_name": "99 RYZE",
   "description": "تطبيق لياقة: تمارين، أكل، تقدم، وتواصل مع مدربك",
   "lang": "ar",
   "dir": "rtl",
@@ -28,7 +28,7 @@
       "purpose": "maskable"
     }
   ],
-  "id": "./24grind",
+  "id": "./99ryze",
   "categories": [
     "health",
     "fitness",
