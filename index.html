@@ -2941,7 +2941,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='56';
+const APP_BUILD='57';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -4430,6 +4430,23 @@ FX.udelete=async function(d){
 })();
 {const a0=renderCoachApp;renderCoachApp=function(){const x=a0.apply(this,arguments);try{delUi()}catch(e){}return x}}
 {let tm=0;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(()=>{try{delUi()}catch(e){}},80)}).observe(document.body,{childList:true,subtree:true})}
+
+/* ===== حماية الكيبورد: أول 10 ثواني من الفتح، أي رسم تلقائي (دخول/تحميل بيانات) بيستنى لحد ما العميل يسيب الخانة اللي بيكتب فيها ===== */
+{
+  let ue=0,pend=0;
+  const mark=()=>{ue=1;setTimeout(()=>{ue=0},0)};
+  ['click','input','change','keydown','touchend','submit','pointerup'].forEach(t=>document.addEventListener(t,mark,true));
+  const ed=()=>{const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|file|range)$/.test(a.type)))};
+  const guard=fn=>function(){
+    if(performance.now()<10000&&!ue&&ed()){pend=1;return}
+    return fn.apply(this,arguments);
+  };
+  render=guard(render);renderCoachApp=guard(renderCoachApp);
+  document.addEventListener('focusout',()=>{
+    if(!pend)return;
+    setTimeout(()=>{if(pend&&!ed()){pend=0;render()}},150);
+  });
+}
 
 /* ================= init ================= */
 $('#today').textContent=AR(new Date(),{weekday:'long',day:'numeric',month:'long'});
