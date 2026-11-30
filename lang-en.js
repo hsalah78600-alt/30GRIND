@@ -1388,5 +1388,6 @@ window.EN={
 "بيحذف…": "Deleting…",
 "اتحذف الحساب": "Account deleted",
 "تعذر الحذف، جرّب تاني": "Couldn't delete, try again",
-"الحساب ده اتحذف. تواصل مع مدربك أو الإدارة.": "This account was deleted. Contact your coach or the admin."
+"الحساب ده اتحذف. تواصل مع مدربك أو الإدارة.": "This account was deleted. Contact your coach or the admin.",
+"فتح الصفحة على الويب": "Open the web page"
 };

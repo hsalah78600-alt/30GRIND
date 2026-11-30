@@ -2592,7 +2592,7 @@ en:[
 ]};
 FX.legal=function(){
   const L=LEGAL[LANG==='en'?'en':'ar'];
-  fxOpen(fxHead(_('الشروط وسياسة الخصوصية'))+'<div class="legal">'+L.map(s=>'<h4 style="margin:14px 0 4px">'+esc(s[0])+'</h4><div class="muted" style="line-height:1.8;color:var(--fg)">'+esc(s[1])+'</div>').join('')+'</div><button class="btn block" style="margin-top:16px" data-act="fxclose">'+_('تمام')+'</button>');
+  fxOpen(fxHead(_('الشروط وسياسة الخصوصية'))+'<div class="legal">'+L.map(s=>'<h4 style="margin:14px 0 4px">'+esc(s[0])+'</h4><div class="muted" style="line-height:1.8;color:var(--fg)">'+esc(s[1])+'</div>').join('')+'</div><a href="https://99ryze.pages.dev/privacy" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:14px;color:var(--accent,var(--fg));text-decoration:underline">'+esc(_('فتح الصفحة على الويب'))+'</a><button class="btn block" style="margin-top:12px" data-act="fxclose">'+_('تمام')+'</button>');
 };
 /* ===== delete account ===== */
 function wipeLocal(){try{Object.keys(localStorage).filter(k=>/^(hassanfit|forma)\./.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}}
@@ -2941,7 +2941,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='58';
+const APP_BUILD='59';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
