@@ -81,6 +81,32 @@ const Cloud = {
     await s.A.deleteUser(s.auth.currentUser);
   },
 
+  /* حذف حساب مستخدم تاني (الأدمن أو مدرب العميل): بنسجّل علامة الأول، وبعدين نمسح كل بياناته */
+  async isDeleted(uid) {
+    const s = await sdk();
+    try { const d = await s.F.getDoc(s.F.doc(s.db, 'deleted', uid)); return d.exists(); } catch (e) { return false; }
+  },
+  async deleteUser(uid, o) {
+    o = o || {};
+    const s = await sdk(), me = s.auth.currentUser.uid;
+    let code = o.code;
+    if (!code && o.role === 'coach') { try { const pd = await s.F.getDoc(s.F.doc(s.db, 'users', uid)); code = pd.exists() ? pd.data().code : null; } catch (e) {} }
+    await s.F.setDoc(s.F.doc(s.db, 'deleted', uid), { ts: Date.now(), by: me });
+    if (o.role === 'coach') {
+      const q = await s.F.getDocs(s.F.query(s.F.collection(s.db, 'users'), s.F.where('coachId', '==', uid)));
+      for (const d of q.docs) { try { await s.F.updateDoc(d.ref, { coachId: null, coachName: null }); } catch (e) {} }
+    }
+    for (const sub of ['data', 'plan', 'messages', 'photos']) await wipeSub(s, uid, sub);
+    for (const c of ['pushSubs', 'payInfo', 'coachTpl']) { try { await s.F.deleteDoc(s.F.doc(s.db, c, uid)); } catch (e) {} }
+    try {
+      const cons = o.admin ? [s.F.where('from', '==', uid)] : [s.F.where('from', '==', uid), s.F.where('to', '==', me)];
+      const q = await s.F.getDocs(s.F.query(s.F.collection(s.db, 'payReqs'), ...cons));
+      for (const d of q.docs) { try { await s.F.deleteDoc(d.ref); } catch (e) {} }
+    } catch (e) {}
+    if (code) { try { await s.F.deleteDoc(s.F.doc(s.db, 'coachCodes', code)); } catch (e) {} }
+    await s.F.deleteDoc(s.F.doc(s.db, 'users', uid));
+  },
+
   async profile(uid) {
     const s = await sdk();
     const d = await s.F.getDoc(s.F.doc(s.db, 'users', uid));

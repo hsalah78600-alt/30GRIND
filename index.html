@@ -1643,6 +1643,7 @@ async function afterLogin(user){
   C.user=user;
   try{
     let pr=await CLOUD.profile(user.uid);
+    if(!pr&&CLOUD.isDeleted&&await CLOUD.isDeleted(user.uid)){try{await CLOUD.signOut()}catch(e){}toast(_('الحساب ده اتحذف. تواصل مع مدربك أو الإدارة.'));return}
     if(!pr){pr=Object.assign({role:'client',name:S.profile.name,email:user.email,createdAt:Date.now()},U.pending||{});U.pending=null;await CLOUD.setProfile(user.uid,pr)}
     C.profile=pr;pushRegister();U.pAv=null;U.pPhone='';loadCoachInfo();loadAdminInfo();
     if(pr.role==='coach'){
@@ -2940,7 +2941,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='55';
+const APP_BUILD='56';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -4381,6 +4382,54 @@ function vipAll(){try{vipUi()}catch(e){}try{noteUi()}catch(e){}try{repUi()}catch
 {const r0=render;render=function(){const x=r0.apply(this,arguments);vipAll();return x};
  const a0=renderCoachApp;renderCoachApp=function(){const x=a0.apply(this,arguments);vipAll();return x}}
 {let tm=0;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(vipAll,60)}).observe(document.body,{childList:true,subtree:true})}
+
+/* ===== حذف حسابات: الأدمن يحذف أي مدرب أو عميل، والمدرب يحذف عملاءه ===== */
+function delBtn(id,role){return '<button type="button" class="btn line sm danger" data-act="udelete" data-id="'+esc(id)+'" data-r="'+role+'">🗑 '+esc(_('حذف نهائي'))+'</button>'}
+function delUi(){
+  const me=C.user&&C.user.uid;if(!me)return;
+  if(isAdminUser()){
+    document.querySelectorAll('#main [data-act="blk"][data-id],#main [data-act="unblk"][data-id]').forEach(b=>{
+      if(b.dataset.id===me||b.parentNode.querySelector('[data-act="udelete"]'))return;
+      b.insertAdjacentHTML('afterend',delBtn(b.dataset.id,'coach'));
+    });
+    document.querySelectorAll('#afres [data-act="afadd"][data-id]').forEach(b=>{
+      if(b.dataset.id===me||b.parentNode.querySelector('[data-act="udelete"]'))return;
+      b.insertAdjacentHTML('afterend',' '+delBtn(b.dataset.id,'client'));
+    });
+  }
+}
+FX.udelete=async function(d){
+  const me=C.user&&C.user.uid,id=d.id,role=d.r==='coach'?'coach':'client';
+  if(!me||!id||id===me)return;
+  const f=role==='coach'?(C.coaches||[]).find(x=>x.uid===id):(((C.allCl&&C.allCl.list)||[]).find(x=>x.uid===id)||(C.clients||[]).find(x=>x.uid===id));
+  if(f&&((f.email||'').toLowerCase()==='hsalah78600@gmail.com'))return;
+  const nm=(f&&(f.name||f.email))||(role==='coach'?_('المدرب'):_('العميل'));
+  const msg=role==='coach'
+    ?_('هتمسح المدرب {n} وحسابه نهائيًا. عملاؤه هيتفصلوا عنه ويفضلوا من غير مدرب. متأكد؟').replace('{n}',nm)
+    :_('هتمسح العميل {n} وكل بياناته نهائيًا ومش هيقدر يدخل تاني. متأكد؟').replace('{n}',nm);
+  if(!confirm(msg))return;
+  toast(_('بيحذف…'));
+  try{
+    await CLOUD.deleteUser(id,{role,code:f&&f.code,admin:isAdminUser()});
+    if(role==='coach')C.coaches=(C.coaches||[]).filter(x=>x.uid!==id);
+    C.clients=(C.clients||[]).filter(x=>x.uid!==id);
+    if(C.allCl&&C.allCl.list)C.allCl.list=C.allCl.list.filter(x=>x.uid!==id);
+    if(U.cc&&U.cc.sel&&U.cc.sel.uid===id){U.cc.sel=null;U.cc.detail=null}
+    toast(_('اتحذف الحساب'));
+    isCoach()?renderCoachApp():render();
+  }catch(e){toast(_('تعذر الحذف، جرّب تاني'))}
+};
+/* زرار حذف العميل في صفحته عند مدربه */
+(function(){
+  const o=vClientDetail;
+  vClientDetail=function(){
+    let h=o.apply(this,arguments);
+    try{const c=U.cc&&U.cc.sel;if(c)h+='<div class="card"><button type="button" class="btn line danger block" data-act="udelete" data-id="'+esc(c.uid)+'" data-r="client">🗑 '+esc(_('حذف العميل نهائيًا'))+'</button></div>'}catch(e){}
+    return h;
+  };
+})();
+{const a0=renderCoachApp;renderCoachApp=function(){const x=a0.apply(this,arguments);try{delUi()}catch(e){}return x}}
+{let tm=0;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(()=>{try{delUi()}catch(e){}},80)}).observe(document.body,{childList:true,subtree:true})}
 
 /* ================= init ================= */
 $('#today').textContent=AR(new Date(),{weekday:'long',day:'numeric',month:'long'});

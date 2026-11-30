@@ -1380,5 +1380,13 @@ window.EN={
 "ملاحظة للمدرب (اختياري)": "Note for your coach (optional)",
 "أي عوائق؟ ألم، تمرين صعب، وقت ضيّق…": "Any obstacles? Pain, a hard exercise, short on time…",
 "كرّر آخر مرة": "Repeat last time",
-"جاهز بأرقام آخر مرة. عدّل الأوزان والعدّات وكمّل": "Loaded with your last numbers. Adjust weights and reps, then go."
+"جاهز بأرقام آخر مرة. عدّل الأوزان والعدّات وكمّل": "Loaded with your last numbers. Adjust weights and reps, then go.",
+"حذف نهائي": "Delete permanently",
+"حذف العميل نهائيًا": "Delete client permanently",
+"هتمسح المدرب {n} وحسابه نهائيًا. عملاؤه هيتفصلوا عنه ويفضلوا من غير مدرب. متأكد؟": "You are about to permanently delete coach {n} and their account. Their clients will be detached and stay without a coach. Are you sure?",
+"هتمسح العميل {n} وكل بياناته نهائيًا ومش هيقدر يدخل تاني. متأكد؟": "You are about to permanently delete client {n} and all their data. They will not be able to sign in again. Are you sure?",
+"بيحذف…": "Deleting…",
+"اتحذف الحساب": "Account deleted",
+"تعذر الحذف، جرّب تاني": "Couldn't delete, try again",
+"الحساب ده اتحذف. تواصل مع مدربك أو الإدارة.": "This account was deleted. Contact your coach or the admin."
 };
