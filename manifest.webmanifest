@@ -75,5 +75,35 @@
         }
       ]
     }
+  ],
+  "screenshots": [
+    {
+      "src": "ss-home.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "الرئيسية"
+    },
+    {
+      "src": "ss-train.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "التمرين"
+    },
+    {
+      "src": "ss-food.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "الأكل"
+    },
+    {
+      "src": "ss-prog.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "التقدم"
+    }
   ]
 }
