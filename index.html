@@ -2569,7 +2569,7 @@ ar:[
 ['البيانات اللي بنجمعها','الاسم والإيميل ورقم الموبايل والصورة الشخصية (اختياري) والنوع والسن والطول والوزن والقياسات، وتمارينك وأكلك وشربك للمية ونومك وعاداتك ومزاجك، وصور التقدم اللي بتضيفها بنفسك، والرسايل (نص وصور وصوت) بينك وبين مدربك أو الإدارة.'],
 ['بنستخدمها في إيه','عشان تشتغل ميزات التطبيق: تسجيل بياناتك، متابعة مدربك ليك، الإشعارات، ومساعد الذكاء الاصطناعي. مش بنبيع بياناتك ومفيش إعلانات.'],
 ['مين بيشوف بياناتك','مدربك اللي ربطت نفسك بيه بالكود، وبس. الإدارة بتشوف بيانات الحساب والاشتراك وبتقدر تراسلك. غير كده محدش. تقدر تفصل نفسك عن مدربك في أي وقت وهو ساعتها مش هيشوف حاجة.'],
-['الخدمات اللي بنستعين بيها','Google Firebase (تسجيل الدخول وتخزين البيانات)، Cloudflare (الاستضافة والإشعارات ومساعد الذكاء الاصطناعي)، وOpen Food Facts (البحث عن الأكل والباركود: بيتبعت لهم اسم الصنف أو رقم الباركود بس). رسايلك للمساعد الذكي بتتبعت لنموذج ذكاء اصطناعي عشان يرد عليك، فما تكتبش فيها معلومات حساسة.'],
+['الخدمات اللي بنستعين بيها','Google Firebase (تسجيل الدخول وتخزين البيانات)، Cloudflare (الاستضافة والإشعارات ومساعد الذكاء الاصطناعي)، وOpen Food Facts (البحث عن الأكل: بيتبعت لهم اسم الصنف بس). رسايلك للمساعد الذكي بتتبعت لنموذج ذكاء اصطناعي عشان يرد عليك، فما تكتبش فيها معلومات حساسة.'],
 ['إمتى بتتمسح','بياناتك فاضلة محفوظة لحد ما تمسح حسابك. لو اشتراكك خلص، الحساب بيتقفل بس بياناتك فاضلة. تقدر في أي وقت تدوس «حذف حسابي وبياناتي» (من تبويب مدربي أو حسابي) فتتمسح نهائياً من السيرفر.'],
 ['حقوقك','تشوف بياناتك وتنزّل نسخة منها (زرار تصدير)، وتعدّلها، وتفصل مدربك، وتمسح حسابك.'],
 ['الأمان','بنستخدم تسجيل دخول مؤمّن وقواعد وصول بتمنع أي حد من قراءة بيانات غيره. ومع ذلك مفيش نظام آمن 100%. حافظ على باسوردك ومتشاركوش.'],
@@ -2582,7 +2582,7 @@ en:[
 ['Data we collect','Name, email, phone number, optional profile photo, sex, age, height, weight and measurements; your workouts, food, water, sleep, habits and mood; progress photos you add yourself; and messages (text, images, voice) between you and your coach or the admin.'],
 ['How we use it','To run the app: recording your data, letting your coach follow you, notifications and the AI assistant. We do not sell your data and there are no ads.'],
 ['Who can see your data','Your coach (the one you linked to with their code) and nobody else. The admin sees account and subscription details and can message you. You can unlink from your coach at any time and they stop seeing your data.'],
-['Services we use','Google Firebase (sign-in and data storage), Cloudflare (hosting, notifications and the AI assistant), and Open Food Facts (food and barcode search: only the food name or barcode number is sent). Your messages to the AI assistant are sent to an AI model so it can answer, so do not put sensitive information in them.'],
+['Services we use','Google Firebase (sign-in and data storage), Cloudflare (hosting, notifications and the AI assistant), and Open Food Facts (food search: only the food name is sent). Your messages to the AI assistant are sent to an AI model so it can answer, so do not put sensitive information in them.'],
 ['When it is deleted','Your data stays until you delete your account. If your subscription ends the account is locked but your data is kept. At any time you can tap “Delete my account and data” (in the My coach or My account tab) and it is permanently erased from the server.'],
 ['Your rights','View your data, download a copy (export button), edit it, unlink your coach and delete your account.'],
 ['Security','We use secure sign-in and access rules that stop anyone from reading other people’s data. No system is 100% secure, so keep your password private.'],
@@ -2941,7 +2941,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='62';
+const APP_BUILD='63';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
