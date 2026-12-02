@@ -1501,5 +1501,10 @@ window.EN={
 "برافو يا {name}! مجهودك واضح وشغلك ممتاز. كمّل كده 🔥": "Well done {name}! Your effort shows and your work is great. Keep it up 🔥",
 "فكّرتك يا {name}: اشرب مياه كفاية النهاردة 💧": "Reminder {name}: drink enough water today 💧",
 "شرب المياه": "Water reminder",
-"آخر 30 يوم ": "Last 30 days"
+"آخر 30 يوم ": "Last 30 days",
+"مجموعات": "Sets",
+"تكرار (مثلاً 8-10)": "Reps (e.g. 8-10)",
+"وزن (كجم)": "Weight (kg)",
+"ملاحظة للعميل": "Note for the client",
+"المدرب كاتب: ": "Coach says: "
 };

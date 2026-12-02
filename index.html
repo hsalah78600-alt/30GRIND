@@ -2941,7 +2941,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='64';
+const APP_BUILD='65';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -4878,6 +4878,88 @@ const BCT=[['hol',_('إجازة'),_('أهلاً {name}، بكرة إجازة م�
     ta.insertAdjacentHTML('beforebegin','<div class="chips" id="bctpl" style="margin:0 0 8px">'+BCT.map(t=>'<button type="button" class="chip" data-act="bctpl" data-k="'+t[0]+'">'+esc(t[1])+'</button>').join('')+'</div>')}catch(e){}
 }}
 FX.bctpl=function(d){const t=BCT.find(x=>x[0]===d.k),ta=$('#bc_t');if(!t||!ta||!U.bc)return;ta.value=t[2];U.bc.txt=t[2];ta.focus()};
+})();
+
+/* ===== build 65: coach writes sets / reps / weight / note per exercise ===== */
+(function(){
+const RXK=['s','r','w','n'];
+{const st=document.createElement('style');st.id='f510css';
+ st.textContent='.rxr{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.rxr input{flex:1 1 28%;min-width:0;padding:6px 8px;font-size:13px}.rxr .rxn{flex:1 1 100%}.rxt{margin-top:4px;font-size:13px;color:var(--accent);font-weight:600}';
+ document.head.appendChild(st)}
+const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
+const rxLine=r=>{if(!r)return '';const p=[];
+  const s=clip(r.s,3),re=clip(r.r,12),w=clip(r.w,8);
+  if(s||re)p.push((s||'?')+' × '+(re||'?'));
+  if(w)p.push('@ '+w+' '+_('كجم'));
+  return p.join(' ')};
+const hasRx=r=>!!(r&&(r.s||r.r||r.w||r.n));
+
+/* ---- coach editor: fields under each exercise ---- */
+{const o=vPlanEditor;vPlanEditor=function(){
+  let h=o.apply(this,arguments);
+  try{const pg=U.cc&&U.cc.edit&&U.cc.edit.program;if(!pg)return h;
+    h=h.replace(/<div class="item"><div class="grow"([^>]*)>((?:(?!<\/div>)[\s\S])*)<\/div>(<button class="x" data-act="cexup" data-i="(\d+)" data-j="(\d+)")/g,(m,at,inner,btn,i,j)=>{
+      const r=((pg.days[+i]||{}).rx||[])[+j]||{};
+      const f=(k,ph,mode,cls)=>'<input'+(cls?' class="'+cls+'"':'')+' inputmode="'+mode+'" data-rx="'+i+'.'+j+'.'+k+'" maxlength="'+(k==='n'?80:12)+'" placeholder="'+esc(ph)+'" aria-label="'+esc(ph)+'" value="'+esc(r[k]||'')+'">';
+      return '<div class="item"><div class="grow"'+at+'>'+inner+'<div class="rxr">'+f('s',_('مجموعات'),'numeric')+f('r',_('تكرار (مثلاً 8-10)'),'text')+f('w',_('وزن (كجم)'),'decimal')+f('n',_('ملاحظة للعميل'),'text','rxn')+'</div></div>'+btn})
+  }catch(e){}
+  return h}}
+document.addEventListener('input',ev=>{
+  const t=ev.target;if(!t||!t.dataset||!t.dataset.rx||!U.cc||!U.cc.edit||!U.cc.edit.program)return;
+  const [i,j,k]=t.dataset.rx.split('.');const dy=U.cc.edit.program.days[+i];if(!dy||RXK.indexOf(k)<0)return;
+  dy.rx=dy.rx||[];dy.rx[+j]=dy.rx[+j]||{};dy.rx[+j][k]=t.value;
+  try{clearTimeout(window.__rxT);window.__rxT=setTimeout(()=>{try{saveDraft()}catch(e){}},400)}catch(e){}
+});
+/* keep rx aligned when an exercise is removed */
+{const o=FX.cexrm;
+ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-act="cexrm"]');
+   if(!b||!U.cc||!U.cc.edit||!U.cc.edit.program)return;
+   const dy=U.cc.edit.program.days[+b.dataset.i];if(dy&&dy.rx)dy.rx.splice(+b.dataset.j,1)},true)}
+
+['cexup','cexdn'].forEach((k,n)=>{const o=FX[k];if(!o)return;FX[k]=function(d){
+  try{const dy=U.cc.edit.program.days[+d.i],j=+d.j,t=j+(n?1:-1);
+    if(dy.rx&&t>=0&&t<dy.ex.length){const x=dy.rx[j];dy.rx[j]=dy.rx[t];dy.rx[t]=x}}catch(e){}
+  return o.apply(this,arguments)}});
+
+/* ---- saving: attach rx (aligned with ex) to the plan sent to the client ---- */
+{const s0=saveClientPlan;saveClientPlan=function(){
+  const C0=CLOUD,orig=C0&&C0.setPlan;let patched=false;
+  try{if(orig){C0.setPlan=function(uid,plan){
+    try{const pg=U.cc.edit&&U.cc.edit.program;
+      if(pg&&plan&&plan.program){const src=pg.days.filter(x=>x.ex.length);
+        plan.program.days.forEach((d,i)=>{const r=(src[i]||{}).rx||[];
+          const out=d.ex.map((_x,j)=>{const x=r[j]||{};const o={};RXK.forEach(k=>{const v=clip(x[k],k==='n'?80:12);if(v)o[k]=v});return o});
+          if(out.some(o=>Object.keys(o).length))d.rx=out})}}catch(e){}
+    return orig.call(C0,uid,plan)};patched=true}}catch(e){}
+  const p=s0.apply(this,arguments);
+  if(patched)try{C0.setPlan=orig}catch(e){}
+  return p}}
+
+/* ---- client side: program days carry rx; workout start applies it ---- */
+{const o=syncPlanProgram;syncPlanProgram=function(){
+  o.apply(this,arguments);
+  try{const pg=C.plan&&C.plan.program;if(PROGRAMS.coach&&pg&&Array.isArray(pg.days))PROGRAMS.coach.days.forEach((d,i)=>{const r=(pg.days[i]||{}).rx;if(Array.isArray(r))d.rx=r})}catch(e){}}
+ try{syncPlanProgram()}catch(e){}}
+{const o=startWorkout;startWorkout=function(name,exIds,sets){
+  o.apply(this,arguments);
+  try{const pr=PROGRAMS.coach,a=S.active;
+    const day=pr&&S.profile.program==='coach'&&a&&pr.days.find(d=>d.n===name&&(d.ex||[]).join()===(exIds||[]).join());
+    if(day&&day.rx){a.exercises.forEach((e,i)=>{const r=day.rx[i];if(!hasRx(r))return;
+      e.tgt={s:clip(r.s,3),r:clip(r.r,12),w:clip(r.w,8),n:clip(r.n,80)};
+      const ns=Math.max(1,Math.min(12,parseInt(r.s,10)||e.sets.length));
+      const rn=(String(r.r||'').match(/\d+/)||[''])[0],wn=r.w?String(parseFloat(String(r.w).replace(',','.'))||''):'';
+      const base=e.sets[0]||{kg:'',reps:''};
+      e.sets=Array.from({length:ns},(_x,j)=>{const old=e.sets[j];return{kg:wn||(old?old.kg:base.kg),reps:rn||(old?old.reps:base.reps),done:false}})});
+      saveLocal();render()}}catch(e){}}}
+{const o=vActive;vActive=function(){
+  let h=o.apply(this,arguments);
+  try{const a=S.active;if(!a||a.pending||!a.exercises.some(e=>e.tgt))return h;let idx=0;
+    h=h.replace(/(<div class="card"><div class="row sp"><div class="grow"><h3 style="margin:0">[\s\S]*?<\/h3>)/g,m=>{
+      const e=a.exercises[idx++];const t=e&&e.tgt;if(!t)return m;
+      const l=rxLine(t);
+      return m+'<div class="rxt" dir="auto">'+esc(_('المدرب كاتب: '))+esc(l)+(t.n?' · '+esc(t.n):'')+'</div>'})
+  }catch(e){}
+  return h}}
 })();
 
 /* ================= init ================= */
