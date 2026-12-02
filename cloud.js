@@ -92,6 +92,7 @@ const Cloud = {
     let code = o.code;
     if (!code && o.role === 'coach') { try { const pd = await s.F.getDoc(s.F.doc(s.db, 'users', uid)); code = pd.exists() ? pd.data().code : null; } catch (e) {} }
     await s.F.setDoc(s.F.doc(s.db, 'deleted', uid), { ts: Date.now(), by: me });
+    try { const pd = await s.F.getDoc(s.F.doc(s.db, 'users', uid)); const cid = pd.exists() ? pd.data().coachId : null; if (cid) await s.F.deleteDoc(s.F.doc(s.db, 'boards', cid, 'e', uid)); } catch (e) {}
     if (o.role === 'coach') {
       const q = await s.F.getDocs(s.F.query(s.F.collection(s.db, 'users'), s.F.where('coachId', '==', uid)));
       for (const d of q.docs) { try { await s.F.updateDoc(d.ref, { coachId: null, coachName: null }); } catch (e) {} }
@@ -172,6 +173,21 @@ const Cloud = {
   async delPhoto(uid, id) {
     const s = await sdk();
     await s.F.deleteDoc(s.F.doc(s.db, 'users', uid, 'photos', id));
+  },
+
+  /* تحدي الترتيب: boards/{coachId}/e/{clientUid} */
+  async setBoard(coachId, uid, data) {
+    const s = await sdk();
+    await s.F.setDoc(s.F.doc(s.db, 'boards', coachId, 'e', uid), clean(data));
+  },
+  async getBoard(coachId) {
+    const s = await sdk();
+    const snap = await s.F.getDocs(s.F.collection(s.db, 'boards', coachId, 'e'));
+    return snap.docs.map(d => Object.assign({ uid: d.id }, d.data()));
+  },
+  async delBoard(coachId, uid) {
+    const s = await sdk();
+    try { await s.F.deleteDoc(s.F.doc(s.db, 'boards', coachId, 'e', uid)); } catch (e) {}
   },
 
   async getTpls(uid) {

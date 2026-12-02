@@ -2941,7 +2941,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='59';
+const APP_BUILD='60';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -4447,6 +4447,239 @@ FX.udelete=async function(d){
     setTimeout(()=>{if(pend&&!ed()){pend=0;render()}},150);
   });
 }
+
+/* ===== build 60: photo compare, daily reminders, coach exercise videos, PR celebration, weekly summary, leaderboard ===== */
+(function(){
+const bad=()=>toast(_('مش قادر يحفظ دلوقتي'));
+const statB=(v,l)=>'<div class="stat"><b>'+v+'</b><span>'+esc(l)+'</span></div>';
+{const st=document.createElement('style');st.id='f470css';
+ st.textContent='.vidb{display:inline-block;margin-top:6px;background:none;border:1px solid var(--line);color:var(--fg);border-radius:999px;padding:3px 12px;font-size:12px;cursor:pointer}'
+ +'.lbrow{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:10px}.lbrow.me{background:var(--surface2);font-weight:700}.lbrow .rk{width:28px;text-align:center}.lbrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+ +'@keyframes f470pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}.prbig{font-size:54px;text-align:center;animation:f470pop .6s ease both}';
+ document.head.appendChild(st)}
+
+/* ---------- 1) مقارنة صور قبل وبعد: اختار أي صورتين ---------- */
+phCompare=function(L){
+  if(!L||L.length<2)return '';
+  const s=U.cmpSel||{};
+  const a=L.find(p=>p.id===s.a)||L[0],b=L.find(p=>p.id===s.b)||L[L.length-1];
+  const opt=cur=>L.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===cur.id?' selected':'')+'>'+esc(fmtDate(p.date))+'</option>').join('');
+  const cell=(p,l,k)=>'<div style="flex:1;min-width:0"><div class="muted" style="font-size:12px;margin-bottom:4px">'+esc(l)+'</div><select data-cmp="'+k+'" aria-label="'+esc(l)+'" style="width:100%;margin-bottom:6px">'+opt(p)+'</select><img class="mimg" alt="" src="'+p.img+'" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px"></div>';
+  const days=Math.round((new Date(b.date)-new Date(a.date))/864e5);
+  let info='';
+  if(days>0)info=_('الفرق بين الصورتين: ')+days+_n(days,' يوم');
+  if(!isCoach()&&days>0){
+    const wAt=k=>{let r=null;(S.weights||[]).forEach(w=>{if(w.date<=k)r=w.kg});return r};
+    const wa=wAt(a.date),wb=wAt(b.date);
+    if(wa!=null&&wb!=null){const d=Math.round((wb-wa)*10)/10;info+=' · '+(d>0?'+':'')+d+' '+_('كجم')}
+  }
+  return '<div class="row" style="gap:8px;margin:8px 0 6px;align-items:flex-start">'+cell(a,_('قبل'),'a')+cell(b,_('بعد'),'b')+'</div>'+(info?'<div class="muted" style="font-size:12px;margin-bottom:10px;text-align:center">'+esc(info)+'</div>':'');
+};
+document.addEventListener('change',function(ev){
+  const t=ev.target;if(!t||!t.dataset||!t.dataset.cmp)return;
+  U.cmpSel=Object.assign({},U.cmpSel,{[t.dataset.cmp]:t.value});
+  isCoach()?renderCoachApp():render();
+});
+
+/* ---------- 2) تذكيرات يومية (بتتبعت من السيرفر كل ربع ساعة) ---------- */
+const RT=[['w','🏋️','وقت التمرين','18:00'],['f','🍽️','سجّل أكلك','14:00'],['h','💧','اشرب مية','11:00']];
+const remList=()=>(C.profile&&Array.isArray(C.profile.remL))?C.profile.remL:[];
+const remGet=t=>{const e=remList().find(x=>x[0]===t&&x[1]==='@');return e?e.slice(2):null};
+function remQ(hm){const p=hm.split(':').map(Number),d=new Date();d.setHours(p[0],p[1],0,0);return d.getUTCHours()*4+Math.floor(d.getUTCMinutes()/15)}
+function remCompute(L){const q=[],r=[];L.forEach(x=>{const tm=x.slice(2);if(!/^\d\d:\d\d$/.test(tm))return;const k=remQ(tm);q.push(k);r.push(k+':'+x[0])});return{remQ:[...new Set(q)],rem:r}}
+function remSync(){
+  if(U.remDone||!C.user||!C.profile||isCoach()||!CLOUD.setProfile)return;
+  U.remDone=1;const L=remList();if(!L.length)return;
+  const c=remCompute(L);if(JSON.stringify(C.profile.rem||[])===JSON.stringify(c.rem))return;
+  CLOUD.setProfile(C.user.uid,Object.assign({remL:L},c)).then(()=>Object.assign(C.profile,c)).catch(()=>{});
+}
+function remCard(){
+  if(isCoach()||!C.user||!C.profile)return '';
+  const perm=window.Notification?Notification.permission:'denied';
+  let h='<div class="card" id="remcard"><h3>⏰ '+esc(_('تذكيرات يومية'))+'</h3><div class="muted" style="margin:2px 0 8px;font-size:13px">'+esc(_('هيجيلك إشعار على موبايلك في الوقت اللي تختاره.'))+'</div>';
+  RT.forEach(r=>{const v=remGet(r[0]);
+    h+='<div class="row sp" style="margin:8px 0;gap:8px"><label class="row" style="gap:8px;flex:1"><input type="checkbox" id="rem_on_'+r[0]+'"'+(v?' checked':'')+'><span>'+r[1]+' '+esc(_(r[2]))+'</span></label><input type="time" step="900" id="rem_t_'+r[0]+'" value="'+esc(v||r[3])+'" aria-label="'+esc(_(r[2]))+'" style="width:auto"></div>'});
+  if(perm!=='granted')h+='<div class="muted" style="font-size:12px;margin:6px 0">'+esc(_('لازم تفعّل تنبيهات الجهاز علشان التذكيرات توصلك.'))+'</div><button class="btn alt block" data-act="ntperm" style="margin-bottom:8px">'+esc(_('فعّل تنبيهات الجهاز'))+'</button>';
+  return h+'<button class="btn block" data-act="remsave">'+esc(_('حفظ التذكيرات'))+'</button></div>';
+}
+FX.remsave=function(){
+  const L=[];RT.forEach(r=>{const on=$('#rem_on_'+r[0]),t=$('#rem_t_'+r[0]);if(on&&on.checked&&t&&/^\d\d:\d\d$/.test(t.value))L.push(r[0]+'@'+t.value)});
+  try{if(L.length&&window.Notification&&Notification.permission==='default')Notification.requestPermission().then(r=>{if(r==='granted')pushRegister()})}catch(e){}
+  const c=remCompute(L);
+  CLOUD.setProfile(C.user.uid,Object.assign({remL:L},c)).then(()=>{Object.assign(C.profile,{remL:L},c);toast(L.length?_('اتحفظت التذكيرات'):_('اتقفلت التذكيرات'));render()}).catch(bad);
+};
+{const s0=vSet;vSet=function(){return s0.apply(this,arguments)+remCard()}}
+
+/* ---------- 3) فيديو شرح من المدرب لكل تمرين ---------- */
+const SEP='\t';
+const vidKey=n=>String(n||'').trim().toLowerCase().replace(/\s+/g,' ');
+const vidList=()=>{const p=isCoach()?C.profile:C.coach;return(p&&Array.isArray(p.vidL))?p.vidL:[]};
+function vidFind(e){
+  const L=vidList();if(!L.length)return null;
+  const k1=vidKey(exName(e.ex)),k2=vidKey(e.ex);
+  for(const x of L){const i=x.indexOf(SEP);if(i<1)continue;const k=vidKey(x.slice(0,i));if(k===k1||k===k2)return x.slice(i+1)}
+  return null;
+}
+{const a0=vActive;vActive=function(){
+  let h=a0.apply(this,arguments);
+  try{(S.active&&S.active.exercises||[]).forEach(e=>{
+    const nm=exName(e.ex),tag='<h3 style="margin:0">'+esc(nm)+'</h3>';
+    if(h.indexOf(tag)<0)return;
+    const u=vidFind(e);let b='';
+    if(u&&/^https:\/\//i.test(u))b='<button class="vidb" data-act="exvid" data-u="'+esc(u)+'">🎥 '+esc(_('فيديو المدرب'))+'</button>';
+    else if(!exLib(e.ex))b='<button class="vidb" data-act="exvid" data-q="'+esc(nm)+'">🔎 '+esc(_('شرح التمرين على يوتيوب'))+'</button>';
+    if(b)h=h.split(tag).join(tag+b);
+  })}catch(x){}
+  return h;
+}}
+FX.exvid=function(d){
+  const u=d.u||('https://www.youtube.com/results?search_query='+encodeURIComponent((d.q||'')+' exercise'));
+  if(!/^https:\/\//i.test(u))return;
+  try{window.open(u,'_blank','noopener')}catch(e){}
+};
+function vidCard(){
+  const L=vidList();
+  let h='<div class="card" id="vidcard"><h3>🎥 '+esc(_('فيديوهات شرح التمارين'))+'</h3><div class="muted" style="margin:2px 0 8px;font-size:13px">'+esc(_('ضيف لينك فيديو لأي تمرين، وعملاؤك هيلاقوا زرار الفيديو جنب التمرين.'))+'</div>';
+  L.forEach((x,i)=>{const j=x.indexOf(SEP);if(j<1)return;
+    h+='<div class="item"><div class="grow" style="min-width:0"><b>'+esc(x.slice(0,j))+'</b><div class="muted" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="ltr">'+esc(x.slice(j+1))+'</div></div><button class="x" data-act="vidrm" data-i="'+i+'" aria-label="'+esc(_('شيل'))+'">✕</button></div>'});
+  h+='<input id="vidn" list="vidnl" maxlength="60" placeholder="'+esc(_('اسم التمرين'))+'" aria-label="'+esc(_('اسم التمرين'))+'" style="margin-top:8px"><datalist id="vidnl">'+allEx().slice(0,400).map(e=>'<option value="'+esc(e.n)+'">').join('')+'</datalist>';
+  h+='<input id="vidu" type="url" inputmode="url" dir="ltr" maxlength="300" placeholder="https://..." aria-label="'+esc(_('لينك الفيديو'))+'" style="margin-top:8px"><button class="btn block" style="margin-top:8px" data-act="vidadd">'+esc(_('إضافة'))+'</button></div>';
+  return h;
+}
+FX.vidadd=function(){
+  const n=(($('#vidn')||{}).value||'').trim().replace(/\t/g,' ').slice(0,60),u=(($('#vidu')||{}).value||'').trim();
+  if(!n){toast(_('اكتب اسم التمرين'));return}
+  if(!/^https:\/\/[^\s]{4,290}$/i.test(u)){toast(_('اللينك لازم يبدأ بـ https://'));return}
+  const L=vidList().filter(x=>vidKey(x.slice(0,x.indexOf(SEP)))!==vidKey(n));
+  if(L.length>=120){toast(_('وصلت للحد الأقصى للفيديوهات'));return}
+  L.push(n+SEP+u);
+  CLOUD.setProfile(C.user.uid,{vidL:L}).then(()=>{C.profile.vidL=L;toast(_('اتضاف الفيديو'));renderCoachApp()}).catch(bad);
+};
+FX.vidrm=function(d){
+  const L=vidList().slice();L.splice(+d.i,1);
+  CLOUD.setProfile(C.user.uid,{vidL:L}).then(()=>{C.profile.vidL=L;renderCoachApp()}).catch(bad);
+};
+
+/* ---------- 4) تهنئة لما العميل يكسر رقم قياسي ---------- */
+{const f0=finishAndSave;finishAndSave=function(pub){
+  const prs=[];
+  try{const a=S.active;(a&&a.exercises||[]).forEach(e=>{
+    const best=e.sets.filter(s=>s.done&&s.pr).sort((x,y)=>est1(+y.kg||0,+y.reps||0)-est1(+x.kg||0,+x.reps||0))[0];
+    if(best)prs.push({n:exName(e.ex),kg:+best.kg||0,r:+best.reps||0})})}catch(x){}
+  const r=f0.apply(this,arguments);
+  if(prs.length){try{celebrate(prs)}catch(x){}}
+  return r;
+}}
+function celebrate(prs){
+  fxOpen(fxHead(esc(_('رقم قياسي جديد!')))+'<div class="prbig">🏆</div><div style="text-align:center;margin:6px 0 12px"><b>'+esc(_('كسرت'))+' '+prs.length+' '+esc(_n(prs.length,'رقم قياسي'))+'</b></div>'
+    +prs.map(p=>'<div class="item"><div class="grow">'+esc(p.n)+'</div><span class="num"><b>'+p.kg+'</b> '+esc(_('كجم'))+' × '+p.r+'</span></div>').join('')
+    +'<button class="btn block" style="margin-top:14px" data-act="fxclose">'+esc(_('كمّل كده 💪'))+'</button>');
+  try{const co=C.profile&&C.profile.coachId;
+    if(co&&C.user)pushNotify(co,(C.profile.name||_('عميل')),_('كسر رقم قياسي في ')+prs[0].n+' ('+prs[0].kg+' × '+prs[0].r+')'+(prs.length>1?' +'+(prs.length-1):''),'pr-'+C.user.uid)}catch(e){}
+}
+
+/* ---------- 5) ملخص أسبوعي ---------- */
+function wkDays(off){const s=weekStart(new Date());s.setDate(s.getDate()+off*7);return Array.from({length:7},(_x,i)=>{const d=new Date(s);d.setDate(d.getDate()+i);return dkey(d)})}
+function wkSum(off){
+  const days=wkDays(off),a=days[0],b=days[6];
+  const ws=S.workouts.filter(w=>w.date>=a&&w.date<=b);
+  let kd=0,ks=0,wd=0;const g=waterGoalMl();
+  days.forEach(k=>{const t=dayTotals(k).k;if(t>0){kd++;ks+=t}if((+S.water[k]||0)>=g*.8)wd++});
+  const wl=(S.weights||[]).filter(x=>x.date>=a&&x.date<=b);
+  let wdelta=null;
+  if(wl.length){const prev=(S.weights||[]).filter(x=>x.date<a).pop();const base=prev?prev.kg:wl[0].kg;wdelta=Math.round((wl[wl.length-1].kg-base)*10)/10}
+  return{n:ws.length,cardio:(S.cardio||[]).filter(w=>w.date>=a&&w.date<=b).length,vol:ws.reduce((s,w)=>s+(w.volume||0),0),prs:ws.reduce((s,w)=>s+(w.prs||0),0),kd,kavg:kd?Math.round(ks/kd):0,wd,wdelta};
+}
+const wkTarget=()=>((PROGRAMS[S.profile.program]||PROGRAMS.ppl).days||[]).length||4;
+function wkText(){
+  const a=wkSum(0),t=wkTarget();
+  return '99 RYZE · '+_('ملخص أسبوعي')+'\n'+_('تمارين: ')+a.n+'/'+t+'\n'+_('حجم التمرين: ')+fmt(Math.round(a.vol))+' '+_('كجم')+'\n'+_('أرقام قياسية: ')+a.prs+'\n'+_('أيام سجلت فيها أكلي: ')+a.kd+'/7'+'\n'+_('أيام وصلت فيها لهدف المياه: ')+a.wd+'/7';
+}
+function wkCard(){
+  if(isCoach())return '';
+  const a=wkSum(0),b=wkSum(-1);
+  if(!a.n&&!a.cardio&&!a.kd&&!a.wd&&!b.n&&!b.cardio)return '';
+  let cmp='';
+  if(b.vol>0){const p=Math.round((a.vol-b.vol)/b.vol*100);cmp='<div style="margin:6px 0"><span class="pill'+(p>=0?' good':'')+'">'+(p>=0?'+':'')+p+'% '+esc(_('حجم التمرين عن الأسبوع اللي فات'))+'</span></div>'}
+  let h='<div class="card" id="wkcard"><div class="row sp"><h3 style="margin:0">📊 '+esc(_('ملخص أسبوعك'))+'</h3><button class="btn alt sm" data-act="wkshare">'+esc(_('شارك'))+'</button></div>'+cmp
+    +'<div class="grid3" style="margin:10px 0">'+statB(a.n+'/'+wkTarget(),_('تمارين الأسبوع'))+statB(fmt(Math.round(a.vol)),_('كجم حجم'))+statB(a.prs,_('أرقام قياسية'))+'</div>'
+    +'<div class="muted" style="font-size:13px;line-height:1.9">🍽️ '+esc(_('أيام سجلت فيها أكلك: '))+a.kd+'/7'+(a.kavg?' · '+esc(_('متوسط '))+a.kavg+' '+esc(_('سعر')):'')
+    +'<br>💧 '+esc(_('أيام وصلت فيها لهدف المياه: '))+a.wd+'/7'
+    +(a.cardio?'<br>🏃 '+esc(_('كارديو: '))+a.cardio+' '+esc(_n(a.cardio,'مرة')):'')
+    +(a.wdelta!==null?'<br>⚖️ '+esc(_('تغيّر الوزن: '))+(a.wdelta>0?'+':'')+a.wdelta+' '+esc(_('كجم')):'')+'</div></div>';
+  return h;
+}
+FX.wkshare=function(){
+  const t=wkText();
+  try{if(navigator.share){navigator.share({text:t}).catch(()=>{});return}}catch(e){}
+  try{navigator.clipboard.writeText(t).then(()=>toast(_('اتنسخ الملخص')),()=>toast(_('تعذر النسخ')))}catch(e){toast(_('تعذر النسخ'))}
+};
+
+/* ---------- 6) تحدي الترتيب بين عملاء نفس المدرب (اختياري) ---------- */
+const lbWeek=()=>dkey(weekStart(new Date()));
+function lbScore(){const s=wkSum(0);return s.n*20+s.cardio*10+s.prs*10+s.kd*5+s.wd*5}
+const lbName=()=>String(((C.profile&&C.profile.name)||(S.profile&&S.profile.name)||'').trim().split(/\s+/)[0]||_('عميل')).slice(0,20);
+const lbOn=()=>!isCoach()&&C.user&&C.profile&&C.profile.coachId&&C.coach&&C.coach.board&&CLOUD.getBoard;
+function lbTick(){
+  if(!lbOn()||!C.profile.lb||S.active)return;
+  const wk=lbWeek(),score=lbScore(),nm=lbName(),sig=wk+'|'+score+'|'+nm;
+  if(U.lbSig!==sig&&Date.now()-(U.lbFail||0)>3e5){
+    U.lbSig=sig;
+    CLOUD.setBoard(C.profile.coachId,C.user.uid,{name:nm,score,wk,ts:Date.now()}).catch(()=>{U.lbFail=Date.now();U.lbSig=''});
+  }
+  if(S.tab==='home'&&!U.lbBusy&&(!U.lb||Date.now()-U.lb.t>3e5)){
+    U.lbBusy=1;const co=C.profile.coachId;
+    CLOUD.getBoard(co).then(list=>{U.lb={t:Date.now(),list};U.lbBusy=0;if(S.tab==='home'&&!S.active&&!U.modal)render()}).catch(()=>{U.lb={t:Date.now(),list:[]};U.lbBusy=0});
+  }
+}
+function lbRows(list,me){
+  const wk=lbWeek();
+  let L=(list||[]).filter(x=>x&&x.wk===wk&&x.uid!==me);
+  if(me)L.push({uid:me,name:lbName(),score:lbScore(),wk});
+  L.sort((a,b)=>(b.score||0)-(a.score||0));
+  return L;
+}
+function lbList(L,me){
+  const med=['🥇','🥈','🥉'];
+  return L.slice(0,10).map((x,i)=>'<div class="lbrow'+(x.uid===me?' me':'')+'"><span class="rk">'+(med[i]||(i+1))+'</span><span class="nm">'+esc(x.name||'')+(x.uid===me?' ('+esc(_('إنت'))+')':'')+'</span><span class="num">'+(+x.score||0)+'</span></div>').join('');
+}
+function lbCard(){
+  if(!lbOn())return '';
+  if(!C.profile.lb)return '<div class="card" id="lbcard"><h3>🏆 '+esc(_('تحدي الأسبوع'))+'</h3><div class="muted" style="margin:4px 0 10px;font-size:13px">'+esc(_('قارن التزامك بباقي عملاء مدربك. بيظهر اسمك الأول وعدد نقطك بس، وتقدر تخرج في أي وقت.'))+'</div><button class="btn block" data-act="lbjoin">'+esc(_('انضم للتحدي'))+'</button></div>';
+  const me=C.user.uid,L=lbRows(U.lb&&U.lb.list,me),rk=L.findIndex(x=>x.uid===me)+1;
+  return '<div class="card" id="lbcard"><div class="row sp"><h3 style="margin:0">🏆 '+esc(_('تحدي الأسبوع'))+'</h3><button class="btn alt sm" data-act="lbleave">'+esc(_('اخرج من التحدي'))+'</button></div>'
+    +'<div class="muted" style="font-size:12px;margin:4px 0 8px">'+esc(_('النقط: تمرين 20، كارديو 10، رقم قياسي 10، يوم أكل 5، يوم مياه 5'))+'</div>'
+    +lbList(L,me)+(rk>10?'<div class="muted" style="margin-top:6px;font-size:13px">'+esc(_('ترتيبك: '))+rk+'</div>':'')+'</div>';
+}
+FX.lbjoin=function(){
+  CLOUD.setProfile(C.user.uid,{lb:true}).then(()=>{C.profile.lb=true;U.lbSig='';U.lb=null;toast(_('انضميت للتحدي'));render()}).catch(bad);
+};
+FX.lbleave=function(){
+  CLOUD.setProfile(C.user.uid,{lb:false}).then(()=>{C.profile.lb=false;U.lbSig='';try{CLOUD.delBoard(C.profile.coachId,C.user.uid)}catch(e){}toast(_('خرجت من التحدي'));render()}).catch(bad);
+};
+function lbCoachCard(){
+  if(!isCoach()||!C.user||!C.profile||!CLOUD.getBoard)return '';
+  const on=!!C.profile.board;
+  let h='<div class="card" id="lbccard"><div class="row sp"><h3 style="margin:0">🏆 '+esc(_('تحدي ترتيب العملاء'))+'</h3><button class="btn '+(on?'alt':'')+' sm" data-act="lbtoggle">'+esc(on?_('إيقاف'):_('تفعيل'))+'</button></div><div class="muted" style="font-size:13px;margin:4px 0">'+esc(_('لما تفعّله، عملاؤك يقدروا ينضموا لتحدي أسبوعي اختياري بترتيب النقط.'))+'</div>';
+  if(on){
+    if(!U.lbc||Date.now()-U.lbc.t>3e5){
+      if(!U.lbcBusy){U.lbcBusy=1;CLOUD.getBoard(C.user.uid).then(l=>{U.lbc={t:Date.now(),list:l};U.lbcBusy=0;if(!U.cc.sel&&!U.cc.edit)renderCoachApp()}).catch(()=>{U.lbc={t:Date.now(),list:[]};U.lbcBusy=0})}
+    }
+    const L=lbRows(U.lbc&&U.lbc.list,null);
+    h+=L.length?lbList(L,null):'<div class="muted">'+esc(_('لسه محدش انضم هذا الأسبوع.'))+'</div>';
+  }
+  return h+'</div>';
+}
+FX.lbtoggle=function(){
+  const v=!C.profile.board;
+  CLOUD.setProfile(C.user.uid,{board:v}).then(()=>{C.profile.board=v;U.lbc=null;renderCoachApp()}).catch(bad);
+};
+
+/* ---------- ربط كل ده بالشاشات ---------- */
+{const h0=vHome;vHome=function(){let h=h0.apply(this,arguments);try{h+=wkCard()+lbCard()}catch(e){}return h}}
+{const t0=coachTools;coachTools=function(){let h=t0.apply(this,arguments);if(!h)return h;try{h+=vidCard()+lbCoachCard()}catch(e){}return h}}
+{const r0=render;render=function(){const x=r0.apply(this,arguments);try{remSync();lbTick()}catch(e){}return x}}
+})();
 
 /* ================= init ================= */
 $('#today').textContent=AR(new Date(),{weekday:'long',day:'numeric',month:'long'});
