@@ -2941,7 +2941,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='63';
+const APP_BUILD='64';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -4746,6 +4746,139 @@ setTimeout(()=>{if(!U.authKnown){U.authKnown=1;render()}},4000);
 
 /* ===== build 62: شلنا تصوير الوجبة والباركود من شاشة الأكل ===== */
 foodTools=function(){return ''};
+
+/* ===== build 64: monthly report, more badges, sleep & mood insights, backup reminder, broadcast templates ===== */
+(function(){
+const statB=(v,l)=>'<div class="stat"><b>'+v+'</b><span>'+esc(l)+'</span></div>';
+const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
+const r1=n=>Math.round(n*10)/10;
+
+/* ---------- 1) تقرير الشهر ---------- */
+function mrRange(off){
+  const n=new Date(),f=new Date(n.getFullYear(),n.getMonth()+off,1),l=new Date(f.getFullYear(),f.getMonth()+1,0);
+  const keys=[];for(let d=new Date(f);d<=l;d.setDate(d.getDate()+1))keys.push(dkey(d));
+  return{f,keys,a:keys[0],b:keys[keys.length-1]};
+}
+function mrSum(off){
+  const R=mrRange(off),a=R.a,b=R.b,inR=k=>k>=a&&k<=b;
+  const ws=S.workouts.filter(w=>inR(w.date)),cd=(S.cardio||[]).filter(w=>inR(w.date));
+  const active=new Set();ws.forEach(w=>active.add(w.date));cd.forEach(w=>active.add(w.date));
+  let kd=0,ks=0,wd=0;const g=waterGoalMl();
+  R.keys.forEach(k=>{const t=dayTotals(k).k;if(t>0){kd++;ks+=t;active.add(k)}if((+S.water[k]||0)>=g*.8)wd++});
+  const wl=(S.weights||[]).filter(x=>inR(x.date));let wdelta=null;
+  if(wl.length){const prev=(S.weights||[]).filter(x=>x.date<a).pop();const base=prev?prev.kg:wl[0].kg;wdelta=r1(wl[wl.length-1].kg-base)}
+  const sl=R.keys.map(k=>+(S.sleep[k]||{}).h||0).filter(x=>x>0),md=R.keys.map(k=>+S.mood[k]||0).filter(x=>x>0);
+  const bs=Object.keys(S.ach||{}).filter(k=>{const t=S.ach[k];if(!t)return false;const dk=dkey(new Date(t));return inR(dk)}).length;
+  return{R,n:ws.length,cardio:cd.length,km:r1(cd.reduce((s,c)=>s+(+c.km||0),0)),vol:ws.reduce((s,w)=>s+(w.volume||0),0),prs:ws.reduce((s,w)=>s+(w.prs||0),0),
+    act:active.size,days:R.keys.length,kd,kavg:kd?Math.round(ks/kd):0,wd,wdelta,sl:sl.length?r1(avg(sl)):0,md:md.length?r1(avg(md)):0,bs};
+}
+const mrName=R=>AR(R.f,{month:'long',year:'numeric'});
+function mrText(off){
+  const m=mrSum(off);
+  return '99 RYZE · '+_('تقرير الشهر')+' — '+mrName(m.R)+'\n'+_('تمارين: ')+m.n+'\n'+_('أيام نشاط: ')+m.act+'/'+m.days+'\n'+_('حجم التمرين: ')+fmt(Math.round(m.vol))+' '+_('كجم')+'\n'+_('أرقام قياسية: ')+m.prs
+   +(m.cardio?'\n'+_('كارديو: ')+m.cardio+(m.km?' ('+m.km+' '+_('كم')+')':''):'')+'\n'+_('أيام سجلت فيها أكلي: ')+m.kd+(m.kavg?' · '+_('متوسط ')+m.kavg+' '+_('سعر'):'')
+   +'\n'+_('أيام وصلت فيها لهدف المياه: ')+m.wd+(m.wdelta!==null?'\n'+_('تغيّر الوزن: ')+(m.wdelta>0?'+':'')+m.wdelta+' '+_('كجم'):'')+(m.sl?'\n'+_('متوسط النوم: ')+m.sl+' '+_('ساعة'):'');
+}
+function mrCard(){
+  if(isCoach())return '';
+  const off=U.mrOff===-1?-1:0,m=mrSum(off);
+  if(!S.workouts.length&&!(S.cardio||[]).length&&!(S.weights||[]).length&&!Object.keys(S.meals||{}).some(k=>(S.meals[k]||[]).length))return '';
+  const tab=(o,t)=>'<button class="chip'+(off===o?' on':'')+'" data-act="mrtab" data-v="'+o+'">'+esc(t)+'</button>';
+  const co=C.user&&C.profile&&C.profile.coachId;
+  return '<div class="card" id="mrcard"><div class="row sp"><h3 style="margin:0">🗓️ '+esc(_('تقرير الشهر'))+'</h3><div class="chips" style="margin:0">'+tab(0,_('الشهر ده'))+tab(-1,_('اللي فات'))+'</div></div>'
+   +'<div class="muted" style="margin:4px 0 8px">'+esc(mrName(m.R))+'</div>'
+   +'<div class="grid3" style="margin:6px 0">'+statB(m.n,_('تمارين'))+statB(m.act+'/'+m.days,_('أيام نشاط'))+statB(m.prs,_('أرقام قياسية'))+'</div>'
+   +'<div class="muted" style="font-size:13px;line-height:1.9">🏋️ '+esc(_('حجم التمرين: '))+fmt(Math.round(m.vol))+' '+esc(_('كجم'))
+   +(m.cardio?'<br>🏃 '+esc(_('كارديو: '))+m.cardio+(m.km?' · '+m.km+' '+esc(_('كم')):''):'')
+   +'<br>🍽️ '+esc(_('أيام سجلت فيها أكلك: '))+m.kd+(m.kavg?' · '+esc(_('متوسط '))+m.kavg+' '+esc(_('سعر')):'')
+   +'<br>💧 '+esc(_('أيام وصلت فيها لهدف المياه: '))+m.wd
+   +(m.wdelta!==null?'<br>⚖️ '+esc(_('تغيّر الوزن: '))+(m.wdelta>0?'+':'')+m.wdelta+' '+esc(_('كجم')):'')
+   +(m.sl?'<br>😴 '+esc(_('متوسط النوم: '))+m.sl+' '+esc(_('ساعة')):'')
+   +(m.bs?'<br>🏅 '+esc(_('إنجازات جديدة: '))+m.bs:'')+'</div>'
+   +'<div class="grid2" style="margin-top:12px"><button class="btn alt" data-act="mrshare">'+esc(_('شارك'))+'</button>'
+   +(co?'<button class="btn line" data-act="mrsend">'+esc(_('ابعته للمدرب'))+'</button>':'<button class="btn line" data-act="mrcopy">'+esc(_('نسخ'))+'</button>')+'</div></div>';
+}
+FX.mrtab=function(d){U.mrOff=+d.v===-1?-1:0;render()};
+FX.mrshare=function(){const t=mrText(U.mrOff===-1?-1:0);
+  try{if(navigator.share){navigator.share({text:t}).catch(()=>{});return}}catch(e){}
+  FX.mrcopy()};
+FX.mrcopy=function(){const t=mrText(U.mrOff===-1?-1:0);
+  try{navigator.clipboard.writeText(t).then(()=>toast(_('اتنسخ التقرير ✓')),()=>toast(_('تعذر النسخ')))}catch(e){toast(_('تعذر النسخ'))}};
+FX.mrsend=function(){
+  const co=C.user&&C.profile&&C.profile.coachId;if(!co)return;
+  const m=mrSum(U.mrOff===-1?-1:0);
+  try{pushNotify(co,(C.profile.name||_('عميل'))+' · '+_('تقرير الشهر'),_('تمارين: ')+m.n+' · '+_('أيام نشاط: ')+m.act+'/'+m.days+(m.wdelta!==null?' · '+(m.wdelta>0?'+':'')+m.wdelta+' '+_('كجم'):''),'mr-'+C.user.uid);toast(_('اتبعت للمدرب ✓'))}catch(e){toast(_('تعذر الإرسال'))}
+};
+{const o=vProg;vProg=function(){let h=o.apply(this,arguments);try{h=mrCard()+h}catch(e){}return h}}
+
+/* ---------- 2) شارات جديدة ---------- */
+{
+  const tv=()=>S.workouts.reduce((s,w)=>s+(w.volume||0),0);
+  const cnt=o=>Object.keys(o||{}).length;
+  [['s14',_('سلسلة 14 يوم'),_('14 يوم نشاط ورا بعض'),()=>streakInfo().best>=14],
+   ['s60',_('سلسلة 60 يوم'),_('60 يوم نشاط ورا بعض'),()=>streakInfo().best>=60],
+   ['s100',_('سلسلة 100 يوم'),_('100 يوم نشاط ورا بعض'),()=>streakInfo().best>=100],
+   ['w25',_('25 تمرين'),_('أكمل 25 تمرين'),()=>S.workouts.length>=25],
+   ['w200',_('200 تمرين'),_('أكمل 200 تمرين'),()=>S.workouts.length>=200],
+   ['v500',_('500 طن حجم'),_('إجمالي الحجم 500,000 كجم'),()=>tv()>=500000],
+   ['pr20',_('20 رقم قياسي'),_('حطّم 20 رقم قياسي'),()=>S.workouts.reduce((s,w)=>s+(w.prs||0),0)>=20],
+   ['cd20',_('20 كارديو'),_('سجّل 20 جلسة كارديو'),()=>(S.cardio||[]).length>=20],
+   ['meal30',_('أكل 30 يوم'),_('سجّل أكل 30 يوم'),()=>Object.keys(S.meals).filter(k=>S.meals[k].length).length>=30],
+   ['water30',_('30 يوم مياه'),_('وصّل هدف المياه 30 يوم'),()=>Object.keys(S.water).filter(k=>S.water[k]>=waterGoalMl()).length>=30],
+   ['sleep20',_('نوم منتظم'),_('نمت 7 ساعات أو أكتر 20 مرة'),()=>Object.keys(S.sleep).filter(k=>S.sleep[k].h>=7).length>=20],
+   ['mood14',_('بتتابع مزاجك'),_('سجّل مزاجك 14 يوم'),()=>cnt(S.mood)>=14],
+   ['wt20',_('متابع جاد للوزن'),_('سجّل وزنك 20 مرة'),()=>(S.weights||[]).length>=20]
+  ].forEach(a=>{if(!ACH.some(x=>x[0]===a[0]))ACH.push(a)});
+}
+
+/* ---------- 3) تحليل النوم والمزاج ---------- */
+function wellInsight(){
+  const keys=[];for(let i=29;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);keys.push(dkey(d))}
+  const sl=keys.map(k=>+(S.sleep[k]||{}).h||0),md=keys.map(k=>+S.mood[k]||0);
+  const sls=sl.filter(x=>x>0),mds=md.filter(x=>x>0);
+  if(sls.length<3&&mds.length<3)return '';
+  let ins='';
+  const good=[],bad=[];keys.forEach((k,i)=>{if(sl[i]>0&&md[i]>0)(sl[i]>=7?good:bad).push(md[i])});
+  if(good.length>=3&&bad.length>=3){const d=r1(avg(good)-avg(bad));
+    if(Math.abs(d)>=.3)ins='<div class="pill'+(d>0?' good':'')+'" style="margin-top:8px;white-space:normal">'+esc(d>0?_('في الأيام اللي بتنام فيها 7 ساعات أو أكتر مزاجك أحسن'):_('مزاجك مش بيتأثر بالنوم بشكل واضح عندك'))+'</div>'}
+  const lowN=sl.slice(-7).filter(x=>x>0&&x<6).length;
+  const warn=lowN>=3?'<div class="muted" style="margin-top:8px">⚠ '+esc(_('نمت أقل من 6 ساعات ')+lowN+' '+_n(lowN,'يوم')+_(' الأسبوع ده. حاول تنام بدري.'))+'</div>':'';
+  return '<div class="card" id="wellins"><h3 style="margin:0 0 8px">'+esc(_('آخر 30 يوم '))+'</h3><div class="grid2">'
+   +statB(sls.length?r1(avg(sls)):'—',_('متوسط النوم (ساعة)'))+statB(mds.length?r1(avg(mds))+'/4':'—',_('متوسط المزاج'))+'</div>'
+   +(mds.length>=3?'<div class="muted" style="margin:10px 0 4px;font-size:12px">'+esc(_('المزاج آخر 14 يوم'))+'</div>'+bars(md.slice(-14),keys.slice(-14).map(k=>parseKey(k).getDate()),4):'')
+   +ins+warn+'</div>';
+}
+{const o=vWell;vWell=function(){let h=o.apply(this,arguments);try{h+=wellInsight()}catch(e){}return h}}
+
+/* ---------- 4) تذكير بالنسخة الاحتياطية ---------- */
+{const dl=download;download=function(name){
+  try{if(/^hassanfit-backup/.test(name)){S.settings.lastBk=Date.now();save()}}catch(e){}
+  return dl.apply(this,arguments)}}
+function bkNotice(){
+  if(isCoach()||C.user)return '';/* مسجل دخول = بياناته على السحابة */
+  if(S.settings.bkHide&&Date.now()-S.settings.bkHide<14*864e5)return '';
+  if(S.workouts.length<3)return '';
+  const last=+S.settings.lastBk||0;
+  if(last&&Date.now()-last<30*864e5)return '';
+  return '<div class="card" id="bknote"><div class="row sp"><h3 style="margin:0">💾 '+esc(_('خد نسخة احتياطية'))+'</h3><button class="x" data-act="bkhide" aria-label="'+esc(_('إخفاء'))+'">✕</button></div>'
+   +'<div class="muted" style="margin:6px 0 10px">'+esc(_('بياناتك محفوظة على الجهاز ده بس. نزّل نسخة عشان لو مسحت المتصفح أو غيّرت الموبايل.'))+'</div>'
+   +'<button class="btn block" data-act="export">'+esc(_('نزّل النسخة الاحتياطية'))+'</button></div>';
+}
+FX.bkhide=function(){S.settings.bkHide=Date.now();save();render()};
+{const h0=vHome;vHome=function(){let h=h0.apply(this,arguments);try{h=bkNotice()+h}catch(e){}return h}}
+
+/* ---------- 5) قوالب للرسائل الجماعية ---------- */
+const BCT=[['hol',_('إجازة'),_('أهلاً {name}، بكرة إجازة من التمرين. ارتاح وكُل كويس وارجع بطاقة أكتر 💪')],
+ ['chal',_('تحدي الأسبوع'),_('تحدي الأسبوع ده يا {name}: كمّل كل تمارينك وسجّل أكلك كل يوم. مين هيوصل للقمة؟ 🏆')],
+ ['cong',_('تهنئة'),_('برافو يا {name}! مجهودك واضح وشغلك ممتاز. كمّل كده 🔥')],
+ ['wat',_('شرب المياه'),_('فكّرتك يا {name}: اشرب مياه كفاية النهاردة 💧')]];
+{const o=bcRender;bcRender=function(){
+  o.apply(this,arguments);
+  try{const ta=$('#bc_t');if(!ta||!U.bc||U.bc.admin||$('#bctpl'))return;
+    ta.insertAdjacentHTML('beforebegin','<div class="chips" id="bctpl" style="margin:0 0 8px">'+BCT.map(t=>'<button type="button" class="chip" data-act="bctpl" data-k="'+t[0]+'">'+esc(t[1])+'</button>').join('')+'</div>')}catch(e){}
+}}
+FX.bctpl=function(d){const t=BCT.find(x=>x[0]===d.k),ta=$('#bc_t');if(!t||!ta||!U.bc)return;ta.value=t[2];U.bc.txt=t[2];ta.focus()};
+})();
 
 /* ================= init ================= */
 $('#today').textContent=AR(new Date(),{weekday:'long',day:'numeric',month:'long'});
