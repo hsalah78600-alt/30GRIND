@@ -339,7 +339,7 @@ let CLOUD=null;
 const C={user:null,profile:null,msgs:[],clients:[],unsubs:[],plan:null};
 try{C.plan=JSON.parse(localStorage.getItem('hassanfit.plan')||'null')}catch(e){}
 const WD=[_('الأحد'),_('الإثنين'),_('الثلاثاء'),_('الأربعاء'),_('الخميس'),_('الجمعة'),_('السبت')];
-const activePlan=()=>(C.plan&&!(C.profile&&C.profile.role==='client'&&!C.profile.coachId))?C.plan:null;
+const activePlan=()=>{const p=(C.plan&&!(C.profile&&C.profile.role==='client'&&!C.profile.coachId))?C.plan:null;return p&&window.__dayHook?window.__dayHook(p):p};
 function syncPlanProgram(){
   const pg=C.plan&&C.plan.program;
   if(pg&&Array.isArray(pg.days)&&pg.days.length){PROGRAMS.coach={n:_('برنامج المدرب')+(pg.name?': '+pg.name:''),sets:+pg.sets>0?+pg.sets:undefined,days:pg.days.map(d=>({n:d.n||_('يوم'),ex:(d.ex||[]).slice()}))}}
@@ -2941,7 +2941,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='65';
+const APP_BUILD='66';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -3073,10 +3073,14 @@ document.addEventListener('input',e=>{if(e.target&&e.target.id==='aio_t'&&U.cc)U
 function mealsFromAi(list){
   return list.map(x=>{
     const meal=MEAL_MAP[String(x.meal).toLowerCase().trim()]||'سناكس';
+    if(!(+x.k>0)&&(+x.p>0||+x.c>0||+x.f>0))x.k=Math.round(4*(+x.p||0)+4*(+x.c||0)+9*(+x.f||0));
     const per=v=>v/x.g*100,mine={n:x.name,k:per(x.k),p:per(x.p),c:per(x.c),f:per(x.f),u:'g'};
-    let f=mine;
-    try{const m=foodMatches(x.name,'all',true)[0];if(m&&isFinite(m.k)&&mine.k>0&&Math.abs(m.k-mine.k)/mine.k<.35&&!isSrv(m))f=m}catch(_e){}
-    const e=mealEntry(f,Math.round(x.g),meal);if(x.q)e.q=String(x.q).slice(0,40);if(x.est)e.est=1;return e})
+    let f=mine,hit=null;
+    try{hit=foodMatches(x.name,'all',true)[0]||null}catch(_e){}
+    if(hit&&isFinite(hit.k)&&!isSrv(hit)){
+      if(mine.k>0){if(Math.abs(hit.k-mine.k)/mine.k<.35)f=hit}
+      else{f=hit;x.est=1}/* الذكاء الاصطناعي رجّع صفر: ناخد القيم من قاعدة بيانات الأكل */}
+    const e=mealEntry(f,Math.round(x.g),meal);if(!(e.k>0))e.est=1;if(x.q)e.q=String(x.q).slice(0,40);if(x.est)e.est=1;return e})
    .sort((a,b)=>MEALS.indexOf(a.meal)-MEALS.indexOf(b.meal));
 }
 FX.aiorg=async function(d,t){
@@ -4482,15 +4486,17 @@ document.addEventListener('change',function(ev){
 });
 
 /* ---------- 2) تذكيرات يومية (بتتبعت من السيرفر كل ربع ساعة) ---------- */
-const RT=[['w','🏋️','وقت التمرين','18:00'],['f','🍽️','سجّل أكلك','14:00'],['h','💧','اشرب مية','11:00']];
+const RT=[['w','🏋️','وقت التمرين','18:00'],['f','🍽️','سجّل أكلك','14:00'],['h','💧','اشرب مية','11:00'],['d','📅','تمرين ولا راحة النهاردة','08:00']];
 const remList=()=>(C.profile&&Array.isArray(C.profile.remL))?C.profile.remL:[];
 const remGet=t=>{const e=remList().find(x=>x[0]===t&&x[1]==='@');return e?e.slice(2):null};
 function remQ(hm){const p=hm.split(':').map(Number),d=new Date();d.setHours(p[0],p[1],0,0);return d.getUTCHours()*4+Math.floor(d.getUTCMinutes()/15)}
-function remCompute(L){const q=[],r=[];L.forEach(x=>{const tm=x.slice(2);if(!/^\d\d:\d\d$/.test(tm))return;const k=remQ(tm);q.push(k);r.push(k+':'+x[0])});return{remQ:[...new Set(q)],rem:r}}
+const remDayCode=()=>{const t=(C.plan&&C.plan.trainDays)||[];return 'd'+[0,1,2,3,4,5,6].map(i=>t.indexOf(i)>=0?1:0).join('')+'@'+(-new Date().getTimezoneOffset())};
+function remCompute(L){const q=[],r=[];L.forEach(x=>{const tm=x.slice(2);if(!/^\d\d:\d\d$/.test(tm))return;const k=remQ(tm);q.push(k);r.push(k+':'+(x[0]==='d'?remDayCode():x[0]))});return{remQ:[...new Set(q)],rem:r}}
 function remSync(){
-  if(U.remDone||!C.user||!C.profile||isCoach()||!CLOUD.setProfile)return;
-  U.remDone=1;const L=remList();if(!L.length)return;
-  const c=remCompute(L);if(JSON.stringify(C.profile.rem||[])===JSON.stringify(c.rem))return;
+  if(!C.user||!C.profile||isCoach()||!CLOUD.setProfile)return;
+  const L=remList();if(!L.length)return;
+  const c=remCompute(L),ck=JSON.stringify(c.rem);if(U.remDone===ck||JSON.stringify(C.profile.rem||[])===ck){U.remDone=ck;return}
+  U.remDone=ck;
   CLOUD.setProfile(C.user.uid,Object.assign({remL:L},c)).then(()=>Object.assign(C.profile,c)).catch(()=>{});
 }
 function remCard(){
@@ -4960,6 +4966,87 @@ document.addEventListener('input',ev=>{
       return m+'<div class="rxt" dir="auto">'+esc(_('المدرب كاتب: '))+esc(l)+(t.n?' · '+esc(t.n):'')+'</div>'})
   }catch(e){}
   return h}}
+})();
+
+/* ===== build 66: separate training-day / rest-day diet, day label + choice, coach editor ===== */
+(function(){
+{const st=document.createElement('style');st.id='f520css';
+ st.textContent='.dstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.dsd{border:1px solid var(--line);border-radius:10px;padding:4px 0;text-align:center;font-size:11px;line-height:1.5}.dsd i{display:block;font-style:normal;font-size:14px}.dsd.tr{background:var(--surface2)}.dsd.now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);font-weight:700}.dpill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;background:var(--surface2);margin-inline-start:6px}';
+ document.head.appendChild(st)}
+const SH=()=>[_('أحد'),_('اثنين'),_('ثلاثاء'),_('أربع'),_('خميس'),_('جمعة'),_('سبت')];
+const nz=o=>!!o&&(+o.kcal>0||+o.p>0||+o.c>0||+o.f>0);
+const sched=pl=>((pl&&pl.trainDays)||[]);
+const dmGet=k=>{const m=(S.settings&&S.settings.dm)||{};return m[k]==='t'||m[k]==='r'?m[k]:null};
+function dayDefault(pl){const t=sched(pl);if(!t.length)return 't';return t.indexOf(new Date().getDay())>=0?'t':'r'}
+function dayMode(pl){return dmGet(dkey())||dayDefault(pl||C.plan)}
+const hasDay=pl=>!!(pl&&((pl.restMeals&&pl.restMeals.length)||nz(pl.restTargets)||sched(pl).length));
+window.__dayHook=function(p){
+  if(isCoach()||dayMode(p)!=='r')return p;
+  const rm=p.restMeals||[];if(!rm.length&&!nz(p.restTargets))return p;
+  const q=Object.assign({},p);if(rm.length)q.meals=rm;
+  if(nz(p.restTargets)){const t=Object.assign({},p.targets),rt=p.restTargets;
+    ['kcal','p','c','f'].forEach(k=>{if(+rt[k]>0)t[k]=+rt[k];else if(k==='c'&&+rt.kcal>0)delete t.c});q.targets=t}
+  return q};
+
+/* ---------- client ---------- */
+function dayCard(){
+  const pl=C.plan;if(isCoach()||!C.user||!activePlan()||!hasDay(pl))return '';
+  const m=dayMode(pl),other=m==='t'?'r':'t',t=sched(pl),td=new Date().getDay(),sh=SH();
+  const strip=sh.map((n,i)=>{const on=t.indexOf(i)>=0;return '<div class="dsd'+(on?' tr':'')+(i===td?' now':'')+'"><span>'+esc(n)+'</span><i>'+(on?'🏋️':'😴')+'</i></div>'}).join('');
+  return '<div class="card" id="daycard"><div class="row sp"><b style="font-size:17px">'+(m==='t'?'🏋️ '+esc(_('النهاردة يوم تمرين')):'😴 '+esc(_('النهاردة يوم راحة')))+'</b>'
+   +'<button class="btn alt sm" data-act="daytog" data-v="'+other+'">'+esc(other==='r'?_('خليه يوم راحة'):_('خليه يوم تمرين'))+'</button></div>'
+   +'<div class="muted" style="font-size:12px;margin:4px 0 8px">'+esc(m==='t'?_('الأكل والسعرات النهاردة على نظام أيام التمرين.'):_('الأكل والسعرات النهاردة على نظام أيام الراحة.'))+(dmGet(dkey())?' · '+esc(_('إنت اللي اخترت')):'')+'</div>'
+   +(t.length?'<div class="dstrip">'+strip+'</div><div class="muted" style="font-size:12px;margin-top:6px">'+esc(_('أيام تمرينك: '))+esc(t.map(i=>WD[i]).join('، '))+'</div>':'')+'</div>';
+}
+FX.daytog=function(d){
+  const k=dkey(),v=d.v==='r'?'r':'t';S.settings.dm=S.settings.dm||{};
+  if(v===dayDefault(C.plan))delete S.settings.dm[k];else S.settings.dm[k]=v;
+  Object.keys(S.settings.dm).sort().slice(0,-14).forEach(x=>delete S.settings.dm[x]);
+  save();render();toast(v==='r'?_('اتظبط النهاردة على يوم راحة'):_('اتظبط النهاردة على يوم تمرين'));
+};
+{const h0=vHome;vHome=function(){let h=h0.apply(this,arguments);try{h=dayCard()+h}catch(e){}return h}}
+{const o=planMealsHtml;planMealsHtml=function(){
+  let h=o.apply(this,arguments);if(!h)return h;
+  try{if(hasDay(C.plan)){const m=dayMode(C.plan),t='<h2>'+esc(_('خطة أكلك من المدرب'))+'</h2>';
+    h=h.replace(t,'<h2>'+esc(_('خطة أكلك من المدرب'))+'<span class="dpill">'+(m==='t'?'🏋️ '+esc(_('أيام التمرين')):'😴 '+esc(_('أيام الراحة')))+'</span></h2>')}}catch(e){}
+  return h}}
+{const t0=todaySnap;todaySnap=function(){const r=t0();if(!r)return r;try{if(hasDay(C.plan))r.dm=dayMode(C.plan)}catch(e){}return r}}
+{const c0=adhCard;adhCard=function(c){const h=c0.apply(this,arguments);if(!h)return h;
+  const t=((c.summary||{}).today)||{};if(!t.dm)return h;
+  return h.replace(/<\/div>$/,'<div class="muted" style="font-size:12px;margin-top:8px">'+esc(t.dm==='r'?_('اختار النهاردة: يوم راحة 😴'):_('اختار النهاردة: يوم تمرين 🏋️'))+'</div></div>')}}
+
+/* ---------- coach editor ---------- */
+function commit(e){if(e&&e.dset==='r'){e.restMeals=e.meals||[];e.meals=e._tm||[];e.dset='t';e._tm=null}}
+FX.cdset=function(d){const e=U.cc&&U.cc.edit;if(!e)return;const to=d.v==='r'?'r':'t';if((e.dset||'t')===to)return;
+  if(to==='r'){e._tm=e.meals||[];e.meals=e.restMeals||[];e.restTargets=e.restTargets||{}}
+  else{e.restMeals=e.meals||[];e.meals=e._tm||[];e._tm=null}
+  e.dset=to;renderCoachApp()};
+{const o=vPlanEditor;vPlanEditor=function(){
+  let h=o.apply(this,arguments);
+  try{const e=U.cc&&U.cc.edit;if(!e)return h;
+    const mk=_('<div class="card"><h3>خطة الأكل</h3>');const i=h.indexOf(mk);if(i<0)return h;
+    const r=e.dset==='r',cur=(e.meals||[]).length,oth=r?(e._tm||[]).length:(e.restMeals||[]).length;
+    const chip=(v,l,n)=>'<button class="chip'+((r?'r':'t')===v?' on':'')+'" data-act="cdset" data-v="'+v+'">'+esc(l)+' ('+n+')</button>';
+    let x='<div class="chips" style="margin:8px 0 6px">'+chip('t','🏋️ '+_('أكل أيام التمرين'),r?oth:cur)+chip('r','😴 '+_('أكل أيام الراحة'),r?cur:oth)+'</div>';
+    if(r){const rt=e.restTargets||{};
+      const f=(k,l)=>'<div><label class="f" for="rt_'+k+'">'+esc(l)+'</label><input id="rt_'+k+'" inputmode="decimal" data-cf="restTargets.'+k+'" value="'+esc(rt[k]==null?'':rt[k])+'"></div>';
+      x+='<div class="muted" style="font-size:12px;margin-bottom:6px">'+esc(_('سعرات وماكروز أيام الراحة (اختياري). لو سبتها فاضية بتاخد نفس أرقام أيام التمرين.'))+'</div><div class="grid2" style="margin-bottom:8px">'+f('kcal',_('سعرات'))+f('p',_('بروتين (جم)'))+f('c',_('كارب (جم)'))+f('f',_('دهون (جم)'))+'</div>'}
+    else x+='<div class="muted" style="font-size:12px;margin-bottom:6px">'+esc(_('اختار أيام التمرين من فوق. أكل أيام الراحة تضيفه من التبويب التاني.'))+'</div>';
+    h=h.slice(0,i+mk.length)+x+h.slice(i+mk.length)}catch(e){}
+  return h}}
+{const s0=saveClientPlan;saveClientPlan=function(){
+  const e=U.cc&&U.cc.edit;commit(e);
+  const C0=CLOUD,orig=C0&&C0.setPlan;let patched=false;
+  try{if(orig&&e){C0.setPlan=function(uid,plan){
+    try{const num=v=>{const n=pf(v);return n>0?n:0};
+      plan.restMeals=(e.restMeals||[]).map(x=>({id:x.id,meal:x.meal,name:x.name,fid:x.fid||'',g:+x.g||0,u:x.u||'',k:+x.k||0,p:+x.p||0,c:+x.c||0,f:+x.f||0}));
+      const rt=e.restTargets||{};const o={kcal:num(rt.kcal),p:num(rt.p),c:num(rt.c),f:num(rt.f)};
+      if(nz(o))plan.restTargets=o;else delete plan.restTargets;
+      if(!plan.restMeals.length)delete plan.restMeals}catch(x){}
+    return orig.call(C0,uid,plan)};patched=true}}catch(x){}
+  const p=s0.apply(this,arguments);
+  if(patched)try{C0.setPlan=orig}catch(x){}
+  return p}}
 })();
 
 /* ================= init ================= */
