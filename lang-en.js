@@ -1444,5 +1444,8 @@ window.EN={
 "تحدي ترتيب العملاء": "Client ranking challenge",
 "تفعيل": "Turn on",
 "لما تفعّله، عملاؤك يقدروا ينضموا لتحدي أسبوعي اختياري بترتيب النقط.": "When on, your clients can join an optional weekly challenge ranked by points.",
-"لسه محدش انضم هذا الأسبوع.": "No one has joined this week yet."
+"لسه محدش انضم هذا الأسبوع.": "No one has joined this week yet.",
+"كود المدرب (لو معاك)": "Coach code (if you have one)",
+"تمرينك وأكلك ومتابعة مدربك في مكان واحد": "Your training, food and coach follow-up in one place",
+"الكود ده مش موجود. تقدر تضيفه بعدين من تاب مدربي.": "That code doesn't exist. You can add it later from the My coach tab."
 };

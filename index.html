@@ -1686,11 +1686,11 @@ async function doAuth(){
     S.profile.sex=sx;U.pSex=sx;(S.profile.tch=S.profile.tch||{}).sex=1;
     const ph=(($('#a_phone')||{}).value||'').trim().slice(0,25);U.pPhone=ph;
     if(!phOk(ph)){U.authErr=_('اكتب رقم تليفونك صح');render();return}
-    U.pending={role:U.signRole,name,phone:ph,sex:sx};if(U.pAv)U.pending.avatar=U.pAv;S.profile.name=name;(S.profile.tch=S.profile.tch||{}).name=1;saveLocal();
+    U.pending={role:U.signRole,name,phone:ph,sex:sx};U.joinAfter=U.signRole==='client'?String(U.aCode||(($('#a_code')||{}).value)||'').trim().toUpperCase().slice(0,12):'';if(U.pAv)U.pending.avatar=U.pAv;S.profile.name=name;(S.profile.tch=S.profile.tch||{}).name=1;saveLocal();
   }
   U.authBusy=true;U.authErr='';render();
   try{if(up)await CLOUD.signUp(email,pw);else await CLOUD.signIn(email,pw)}
-  catch(e){U.authErr=AUTHERR[e&&e.code]||_('حصلت مشكلة، جرّب تاني');U.pending=null}
+  catch(e){U.authErr=AUTHERR[e&&e.code]||_('حصلت مشكلة، جرّب تاني');U.pending=null;U.joinAfter=''}
   U.authBusy=false;render();
 }
 async function resetPw(){
@@ -2941,7 +2941,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='60';
+const APP_BUILD='61';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -4679,6 +4679,69 @@ FX.lbtoggle=function(){
 {const h0=vHome;vHome=function(){let h=h0.apply(this,arguments);try{h+=wkCard()+lbCard()}catch(e){}return h}}
 {const t0=coachTools;coachTools=function(){let h=t0.apply(this,arguments);if(!h)return h;try{h+=vidCard()+lbCoachCard()}catch(e){}return h}}
 {const r0=render;render=function(){const x=r0.apply(this,arguments);try{remSync();lbTick()}catch(e){}return x}}
+})();
+
+/* ===== build 61: صفحة دخول/تسجيل إجبارية للزائر الجديد + كود المدرب وقت التسجيل ===== */
+(function(){
+const wallOn=()=>!!(CLOUD&&CLOUD.configured)&&!window.__noWall&&!C.user;
+{const st=document.createElement('style');st.id='f480css';
+ st.textContent='body.wall #nav{display:none}body.wall .top .logo{visibility:hidden}body.wall .top .date,body.wall .top .sync{display:none}body.wall #main{padding-bottom:28px}.wallsub{text-align:center;margin:-6px 0 14px}';
+ document.head.appendChild(st)}
+/* بنحفظ اللي العميل كتبه علشان ما يتمسحش لو حصل خطأ */
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.id)return;if(t.id==='a_code')U.aCode=t.value.toUpperCase();else if(t.id==='a_email')U.aEmail=t.value},true);
+let ue=0;['click','touchend','pointerup','keydown','submit','change'].forEach(t=>document.addEventListener(t,()=>{ue=1;setTimeout(()=>{ue=0},0)},true));
+const typing=()=>{const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|file|range)$/.test(a.type)))};
+function wallHtml(){
+  let a=vAuth();
+  a=a.replace(/<h2>[^<]*<\/h2>/,'');
+  const k=a.lastIndexOf('<div class="card muted">');
+  if(k>0){const e=a.indexOf('</div>',k);if(e>k)a=a.slice(0,k)+a.slice(e+6)}
+  a=a.replace('id="a_email"','id="a_email" value="'+esc(U.aEmail||'')+'"');
+  if(U.authMode==='up'&&U.signRole!=='coach'){
+    const mk='<label class="f" for="a_email">';
+    a=a.replace(mk,'<label class="f" for="a_code">'+esc(_('كود المدرب (لو معاك)'))+'</label><input id="a_code" autocomplete="off" autocapitalize="characters" maxlength="12" dir="ltr" placeholder="C-123456" value="'+esc(U.aCode||'')+'" style="margin-bottom:10px">'+mk);
+  }
+  const tag='<div class="muted wallsub">'+esc(_('تمرينك وأكلك ومتابعة مدربك في مكان واحد'))+'</div>';
+  const hi=a.indexOf('class="brandhero"');
+  if(hi<0)return brandHero()+tag+a;
+  const he=a.indexOf('</div>',hi)+6;
+  return a.slice(0,he)+tag+a.slice(he);
+}
+{const r0=render;render=function(){
+  if(wallOn()){
+    document.body.classList.add('wall');
+    if(!U.authKnown)return;
+    if(performance.now()<10000&&!ue&&typing()&&$('#a_email'))return;
+    const m=$('#main');if(m)m.innerHTML=wallHtml();
+    const n=$('#nav');if(n)n.innerHTML='';
+    try{setSync()}catch(e){}
+    return;
+  }
+  document.body.classList.remove('wall');
+  return r0.apply(this,arguments);
+}}
+async function autoJoin(u){
+  const code=U.joinAfter;
+  if(!code||!u||!C.profile||C.profile.role==='coach'||C.profile.coachId)return;
+  U.joinAfter='';U.aCode='';
+  try{
+    const c=await CLOUD.coachByCode(code);
+    if(!c){toast(_('الكود ده مش موجود. تقدر تضيفه بعدين من تاب مدربي.'));return}
+    await CLOUD.setProfile(u.uid,{coachId:c.coachId,coachName:c.name||_('مدرب'),consentAt:Date.now()});
+    C.profile.coachId=c.coachId;C.profile.coachName=c.name||_('مدرب');
+    try{loadCoachInfo()}catch(e){}
+    render();toast(_('اتربطت بمدربك'));
+  }catch(e){toast(_('تعذر الربط، جرّب تاني'))}
+}
+{const a0=afterLogin;afterLogin=async function(u){
+  U.authKnown=1;
+  const r=await a0.apply(this,arguments);
+  if(u)U.aEmail='';
+  try{await autoJoin(u)}catch(e){}
+  return r;
+}}
+/* لو السيرفر اتأخر (نت ضعيف) منستناش أكتر من 4 ثواني ونعرض صفحة الدخول */
+setTimeout(()=>{if(!U.authKnown){U.authKnown=1;render()}},4000);
 })();
 
 /* ================= init ================= */
