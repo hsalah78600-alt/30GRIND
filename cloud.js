@@ -69,7 +69,7 @@ const Cloud = {
   /* مسح الحساب وكل بياناته نهائياً: المحادثات والخطة والبيانات والصور وبعدين الحساب نفسه */
   async deleteAccount(uid, code) {
     const s = await sdk();
-    for (const sub of ['data', 'plan', 'messages', 'photos']) await wipeSub(s, uid, sub);
+    for (const sub of ['data', 'plan', 'messages', 'photos', 'reqs']) await wipeSub(s, uid, sub);
     try { await s.F.deleteDoc(s.F.doc(s.db, 'pushSubs', uid)); } catch (e) {}
     try { await s.F.deleteDoc(s.F.doc(s.db, 'payInfo', uid)); } catch (e) {}
     try {
@@ -97,7 +97,7 @@ const Cloud = {
       const q = await s.F.getDocs(s.F.query(s.F.collection(s.db, 'users'), s.F.where('coachId', '==', uid)));
       for (const d of q.docs) { try { await s.F.updateDoc(d.ref, { coachId: null, coachName: null }); } catch (e) {} }
     }
-    for (const sub of ['data', 'plan', 'messages', 'photos']) await wipeSub(s, uid, sub);
+    for (const sub of ['data', 'plan', 'messages', 'photos', 'reqs']) await wipeSub(s, uid, sub);
     for (const c of ['pushSubs', 'payInfo', 'coachTpl']) { try { await s.F.deleteDoc(s.F.doc(s.db, c, uid)); } catch (e) {} }
     try {
       const cons = o.admin ? [s.F.where('from', '==', uid)] : [s.F.where('from', '==', uid), s.F.where('to', '==', me)];
@@ -188,6 +188,32 @@ const Cloud = {
   async delBoard(coachId, uid) {
     const s = await sdk();
     try { await s.F.deleteDoc(s.F.doc(s.db, 'boards', coachId, 'e', uid)); } catch (e) {}
+  },
+
+  /* طلبات العميل للمدرب (وجبة خارج الخطة / أسبوع مضغوط): reqs/{coachId}/e/{id} */
+  async addRq(coachId, data) {
+    const s = await sdk();
+    const ref = s.F.doc(s.F.collection(s.db, 'reqs', coachId, 'e'));
+    await s.F.setDoc(ref, clean(data));
+    return ref.id;
+  },
+  async getRqs(coachId) {
+    const s = await sdk();
+    const snap = await s.F.getDocs(s.F.collection(s.db, 'reqs', coachId, 'e'));
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+  },
+  async myRqs(coachId, uid) {
+    const s = await sdk();
+    const snap = await s.F.getDocs(s.F.query(s.F.collection(s.db, 'reqs', coachId, 'e'), s.F.where('uid', '==', uid)));
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+  },
+  async updRq(coachId, id, patch) {
+    const s = await sdk();
+    await s.F.updateDoc(s.F.doc(s.db, 'reqs', coachId, 'e', id), clean(patch));
+  },
+  async delRq(coachId, id) {
+    const s = await sdk();
+    try { await s.F.deleteDoc(s.F.doc(s.db, 'reqs', coachId, 'e', id)); } catch (e) {}
   },
 
   async getTpls(uid) {
@@ -289,6 +315,30 @@ const Cloud = {
   async sendMessage(uid, msg) {
     const s = await sdk();
     await s.F.addDoc(s.F.collection(s.db, 'users', uid, 'messages'), clean(msg));
+  },
+  /* طلبات العميل للمدرب (وجبة خارج الخطة / أسبوعي مضغوط) */
+  async addReq(uid, obj) {
+    const s = await sdk();
+    const r = await s.F.addDoc(s.F.collection(s.db, 'users', uid, 'reqs'), clean(obj));
+    return r.id;
+  },
+  async listReqs(uid) {
+    const s = await sdk();
+    const snap = await s.F.getDocs(s.F.query(s.F.collection(s.db, 'users', uid, 'reqs'), s.F.orderBy('ts', 'desc'), s.F.limit(40)));
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+  },
+  async watchReqs(uid, cb) {
+    const s = await sdk();
+    const q = s.F.query(s.F.collection(s.db, 'users', uid, 'reqs'), s.F.orderBy('ts', 'desc'), s.F.limit(40));
+    return s.F.onSnapshot(q, snap => cb(snap.docs.map(d => Object.assign({ id: d.id }, d.data()))), () => cb([]));
+  },
+  async updReq(uid, id, patch) {
+    const s = await sdk();
+    await s.F.updateDoc(s.F.doc(s.db, 'users', uid, 'reqs', id), clean(patch));
+  },
+  async delReq(uid, id) {
+    const s = await sdk();
+    await s.F.deleteDoc(s.F.doc(s.db, 'users', uid, 'reqs', id));
   }
 };
 

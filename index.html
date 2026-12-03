@@ -481,11 +481,13 @@ function targets(P,plan){
   let kcal=bmr*p.act+({cut:-400,maintain:0,bulk:300}[p.goal]||0);
   kcal=Math.round(kcal/10)*10;
   const pr=Math.round(p.weight*2),fat=Math.round(p.weight*0.8);
-  const o=(pl&&pl.targets)||{};
+  const mt=p.macroTargets,o=Object.assign({},(mt&&+mt.calories>0)?{kcal:mt.calories,p:mt.protein,c:mt.carbs,f:mt.fats}:{},(pl&&pl.targets)||{});
   if(+o.kcal>0)kcal=Math.round(+o.kcal);
   const pp=+o.p>0?Math.round(+o.p):pr,ff=+o.f>0?Math.round(+o.f):fat;
   const cc=+o.c>0?Math.round(+o.c):Math.max(0,Math.round((kcal-pp*4-ff*9)/4));
-  return{kcal,p:pp,f:ff,c:cc,bmr:Math.round(bmr),coach:!!(+o.kcal>0||+o.p>0||+o.f>0||+o.c>0)};
+  const R={kcal,p:pp,f:ff,c:cc,bmr:Math.round(bmr),coach:!!(pl&&pl.targets&&(+pl.targets.kcal>0||+pl.targets.p>0||+pl.targets.f>0||+pl.targets.c>0))};
+  const aj=pl&&pl.adj;if(aj&&aj.d===dkey()){R.kcal=Math.max(0,R.kcal+(+aj.k||0));R.p=Math.max(0,R.p+(+aj.p||0));R.c=Math.max(0,R.c+(+aj.c||0));R.f=Math.max(0,R.f+(+aj.f||0));R.adj=aj}
+  return R;
 }
 const dayMeals=(k=dkey())=>S.meals[k]||[];
 function dayTotals(k){return dayMeals(k).reduce((a,m)=>({k:a.k+m.k,p:a.p+m.p,c:a.c+m.c,f:a.f+m.f}),{k:0,p:0,c:0,f:0})}
@@ -1462,7 +1464,8 @@ function authUi(){const e=document.getElementById('a_email'),p=document.getEleme
 (function(){const a=renderCoachApp;renderCoachApp=function(){const x=a.apply(this,arguments);try{pwUi();chatAll();cmUi()}catch(e){}return x}})();
 (function(){const a=renderLayer;renderLayer=function(){const x=a.apply(this,arguments);try{chatAll()}catch(e){}return x}})();
 /* ----- AI assistant (Workers AI via the push worker /ai) ----- */
-const aiQs=()=>isAdminUser()?[_('ازاي أرفع تحديث للتطبيق؟'),_('ازاي أنشر قواعد Firestore؟'),_('اقترحلي بدائل لـ 150 جم رز بنفس الماكروز'),_('مين من عملائي محتاج متابعة؟')]:isCoach()?[_('اقترحلي بدائل لـ 150 جم رز بنفس الماكروز'),_('مين من عملائي محتاج متابعة؟'),_('اعملي وجبة فيها 40 جم بروتين بسعرات قليلة'),_('اقترحلي تمرين بديل للسكوات')]:[_('اشرحلي تمرين النهاردة'),_('بدّل الرز بأكل بنفس الماكروز'),_('أنا ماشي كويس في هدفي؟'),_('آكل إيه قبل التمرين؟')];
+const aiQs=()=>{const L=aiQs0();return window.__aiX?window.__aiX(L):L};
+const aiQs0=()=>isAdminUser()?[_('ازاي أرفع تحديث للتطبيق؟'),_('ازاي أنشر قواعد Firestore؟'),_('اقترحلي بدائل لـ 150 جم رز بنفس الماكروز'),_('مين من عملائي محتاج متابعة؟')]:isCoach()?[_('اقترحلي بدائل لـ 150 جم رز بنفس الماكروز'),_('مين من عملائي محتاج متابعة؟'),_('اعملي وجبة فيها 40 جم بروتين بسعرات قليلة'),_('اقترحلي تمرين بديل للسكوات')]:[_('اشرحلي تمرين النهاردة'),_('بدّل الرز بأكل بنفس الماكروز'),_('أنا ماشي كويس في هدفي؟'),_('آكل إيه قبل التمرين؟')];
 const aiKey=()=>'forma_ai_'+((C.user&&(C.user.uid||C.user.email))||'x');
 function aiSt(){if(!U.ai){let m=[];try{const j=JSON.parse(localStorage.getItem(aiKey())||'[]');if(Array.isArray(j))m=j.slice(-30)}catch(e){}U.ai={msgs:m,busy:false}}return U.ai}
 function aiSave(){try{localStorage.setItem(aiKey(),JSON.stringify(aiSt().msgs.filter(m=>!m.e).slice(-30)))}catch(e){}}
@@ -5123,6 +5126,333 @@ function moveItem(id,dir){
   try{saveDraft()}catch(z){}renderCoachApp()}
 FX.cslotup=d=>moveSlot(d.s,-1);FX.cslotdn=d=>moveSlot(d.s,1);
 FX.cmup=d=>moveItem(d.id,-1);FX.cmdn=d=>moveItem(d.id,1);
+
+/* ===== build 69 (phase 1): nutrition track + available time, macro calculator, 3-step intro ===== */
+(function(){
+const ACTS=[['1.2','قليل (مكتبي)'],['1.375','خفيف (1-3 أيام تمرين)'],['1.55','متوسط (3-5 أيام)'],['1.725','عالي (6-7 أيام)'],['1.9','عالي جداً (رياضي)']];
+const GOALS=[['cut','خسارة دهون'],['maintain','ثبات'],['bulk','زيادة عضلية']];
+const TRACKS=[['flexible','المسار المرن'],['sprint_60_90','مسار 60–90 يوم']];
+const opt=(arr,sel)=>arr.map(a=>'<option value="'+a[0]+'"'+(String(sel)===a[0]?' selected':'')+'>'+esc(_(a[1]))+'</option>').join('');
+
+/* ---------- المسار والوقت المتاح ---------- */
+function trkCard(){
+  const p=S.profile,tr=p.nutritionTrack||'flexible',mt=p.macroTargets;
+  return '<div class="card" id="trkcard"><h3 style="margin:0 0 6px">🧭 '+esc(_('مسارك ووقتك'))+'</h3>'
+   +'<div class="chips" style="margin:6px 0">'+TRACKS.map(t=>'<button class="chip'+(tr===t[0]?' on':'')+'" data-act="trk" data-v="'+t[0]+'">'+esc(_(t[1]))+'</button>').join('')+'</div>'
+   +'<div class="muted" style="font-size:12px;margin-bottom:8px">'+esc(tr==='flexible'?_('المسار المرن: أكل وتمرين مرنين من غير جدول زمني ثابت.'):_('مسار 60–90 يوم: برنامج مركّز لمدة 60 إلى 90 يوم بهدف محدد وتتبع أدق.'))+'</div>'
+   +'<div class="grid2"><div><label class="f" for="pf_d">'+esc(_('الأيام المتاحة في الأسبوع'))+'</label><select id="pf_d" data-pf="availableDaysPerWeek"><option value="">—</option>'+[1,2,3,4,5,6,7].map(n=>'<option value="'+n+'"'+(+p.availableDaysPerWeek===n?' selected':'')+'>'+n+'</option>').join('')+'</select></div>'
+   +'<div><label class="f" for="pf_m">'+esc(_('متوسط دقائق التمرين'))+'</label><input id="pf_m" data-pf="sessionMinutes" inputmode="numeric" maxlength="3" value="'+esc(p.sessionMinutes||'')+'"></div></div>'
+   +(mt&&mt.calories?'<div class="muted num" style="margin-top:8px;font-size:13px">'+esc(_('الماكروز المعتمدة: '))+fmt(mt.calories)+' '+esc(_('سعر'))+' · '+esc(_('بروتين'))+' '+mt.protein+' · '+esc(_('كارب'))+' '+mt.carbs+' · '+esc(_('دهون'))+' '+mt.fats+'</div>':'')+'</div>';
+}
+FX.trk=function(d){S.profile.nutritionTrack=d.v==='sprint_60_90'?'sprint_60_90':'flexible';save();render()};
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t||!t.dataset||!t.dataset.pf)return;
+  const k=t.dataset.pf;let v=pf(t.value);
+  if(k==='availableDaysPerWeek'){if(v>=1&&v<=7)S.profile[k]=Math.round(v);else delete S.profile[k]}
+  else if(k==='sessionMinutes'){if(v>=10&&v<=240)S.profile[k]=Math.round(v);else{delete S.profile[k];t.value=''}}
+  save();toast(_('اتحفظ'));
+});
+
+/* ---------- حاسبة السعرات والماكروز ---------- */
+function calcInit(){if(!U.calc){const p=S.profile;U.calc={sex:p.sex||'m',age:p.age,height:p.height,weight:p.weight,act:String(p.act||1.55),goal:p.goal||'maintain'}}return U.calc}
+function calcRes(){
+  const c=calcInit(),age=pf(c.age),h=pf(c.height),w=pf(c.weight);
+  if(!(age>=10&&age<=100&&h>=100&&h<=250&&w>=30&&w<=300))return null;
+  return targets({sex:c.sex,age,height:h,weight:w,act:+c.act,goal:c.goal},null)}
+function calcResHtml(){
+  const r=calcRes();if(!r)return '<div class="muted">'+esc(_('اكتب سن وطول ووزن صحيحين.'))+'</div>';
+  const st=(v,l)=>'<div class="stat"><b class="num">'+fmt(v)+'</b><span>'+esc(l)+'</span></div>';
+  return '<div class="grid2" style="margin-top:6px">'+st(r.kcal,_('سعر'))+st(r.p,_('بروتين (جم)'))+st(r.c,_('كارب (جم)'))+st(r.f,_('دهون (جم)'))+'</div>'}
+function calcCard(){
+  const c=calcInit();
+  return '<div class="card" id="calccard"><h3 style="margin:0 0 6px">🧮 '+esc(_('حاسبة السعرات والماكروز'))+'</h3>'
+   +'<div class="grid2"><div><label class="f" for="cc_sex">'+esc(_('النوع'))+'</label><select id="cc_sex" data-cc="sex"><option value="m"'+(c.sex==='m'?' selected':'')+'>'+esc(_('ذكر'))+'</option><option value="f"'+(c.sex==='f'?' selected':'')+'>'+esc(_('أنثى'))+'</option></select></div>'
+   +'<div><label class="f" for="cc_age">'+esc(_('السن'))+'</label><input id="cc_age" data-cc="age" inputmode="numeric" maxlength="3" value="'+esc(c.age)+'"></div>'
+   +'<div><label class="f" for="cc_h">'+esc(_('الطول (سم)'))+'</label><input id="cc_h" data-cc="height" inputmode="numeric" maxlength="3" value="'+esc(c.height)+'"></div>'
+   +'<div><label class="f" for="cc_w">'+esc(_('الوزن (كجم)'))+'</label><input id="cc_w" data-cc="weight" inputmode="decimal" maxlength="5" value="'+esc(c.weight)+'"></div>'
+   +'<div><label class="f" for="cc_a">'+esc(_('مستوى النشاط'))+'</label><select id="cc_a" data-cc="act">'+opt(ACTS,c.act)+'</select></div>'
+   +'<div><label class="f" for="cc_g">'+esc(_('الهدف'))+'</label><select id="cc_g" data-cc="goal">'+opt(GOALS,c.goal)+'</select></div></div>'
+   +'<div id="ccres">'+calcResHtml()+'</div>'
+   +'<button class="btn block" style="margin-top:10px" data-act="ccapply">'+esc(_('اعتماد كقراءة مبدئية'))+'</button>'
+   +'<div class="muted" style="font-size:12px;margin-top:6px">'+esc(_('بتملا بياناتك والماكروز تلقائياً. مدربك ممكن يعدّلها بعد كده.'))+'</div></div>';
+}
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.cc)return;calcInit()[t.dataset.cc]=t.value;const r=$('#ccres');if(r)r.innerHTML=calcResHtml()});
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.cc)return;calcInit()[t.dataset.cc]=t.value;const r=$('#ccres');if(r)r.innerHTML=calcResHtml()});
+FX.ccapply=function(){
+  const c=calcInit(),r=calcRes();if(!r){toast(_('اكتب سن وطول ووزن صحيحين.'));return}
+  Object.assign(S.profile,{sex:c.sex,age:Math.round(pf(c.age)),height:Math.round(pf(c.height)),weight:pf(c.weight),act:+c.act,goal:c.goal});
+  S.profile.macroTargets={calories:r.kcal,protein:r.p,carbs:r.c,fats:r.f};
+  U.calc=null;save();render();toast(_('اتعتمدت كقراءة مبدئية ✓'));
+};
+{const o=vSet;vSet=function(){let h=o.apply(this,arguments);try{if(!isCoach())h+=trkCard()+calcCard()}catch(e){}return h}}
+
+/* ---------- ملف العميل عند المدرب ---------- */
+function profFields(d){
+  const p=d&&d.T&&d.T.profile;if(!p)return '';
+  const mt=p.macroTargets,has=p.nutritionTrack||p.availableDaysPerWeek||p.sessionMinutes||(mt&&mt.calories);if(!has)return '';
+  const tr=(TRACKS.find(t=>t[0]===(p.nutritionTrack||'flexible'))||TRACKS[0])[1];
+  return '<div class="card"><h3 style="margin:0 0 6px">🧭 '+esc(_('مسار العميل ووقته'))+'</h3><div class="muted" style="line-height:1.9">'+esc(_('المسار: '))+esc(_(tr))
+   +(p.availableDaysPerWeek?'<br>'+esc(_('الأيام المتاحة: '))+p.availableDaysPerWeek:'')+(p.sessionMinutes?'<br>'+esc(_('دقائق التمرين: '))+p.sessionMinutes:'')
+   +(mt&&mt.calories?'<br>'+esc(_('الماكروز المعتمدة: '))+fmt(mt.calories)+' '+esc(_('سعر'))+' · '+esc(_('بروتين'))+' '+mt.protein+' · '+esc(_('كارب'))+' '+mt.carbs+' · '+esc(_('دهون'))+' '+mt.fats:'')+'</div></div>'}
+{const o=planSummary;planSummary=function(c,d,t){let h=o.apply(this,arguments);try{h=profFields(d)+h}catch(e){}return h}}
+
+/* ---------- الشاشة التعريفية (3 خطوات) بعد ربط كود الدعوة ---------- */
+const INTRO=[['🔗',_('اتربطت بمدربك'),_('مدربك هيشوف تقدمك ويبعتلك خطة التمرين والأكل. أي تحديث منه هيوصلك هنا في التطبيق.')],
+ ['🏋️',_('ابدأ يومك'),_('افتح تبويب التمرين وابدأ تمرين النهاردة، وسجّل أكلك من تبويب الأكل. كمّل بياناتك من الإعدادات أو استخدم حاسبة السعرات.')],
+ ['💬',_('تابع وتواصل'),_('راسل مدربك من تبويب مدربي، وابعتله وجبة خارج الخطة أو اطلب أسبوع مضغوط لو انشغلت.')]];
+function openIntro(i){
+  i=Math.max(0,Math.min(2,i|0));const s=INTRO[i];
+  fxOpen('<div style="text-align:center;padding:8px 4px"><div style="font-size:54px">'+s[0]+'</div><h3 style="margin:8px 0">'+esc(s[1])+'</h3><div class="muted" style="line-height:1.8">'+esc(s[2])+'</div>'
+   +'<div class="row" style="justify-content:center;gap:6px;margin:14px 0">'+INTRO.map((x,j)=>'<i style="width:'+(j===i?22:8)+'px;height:8px;border-radius:8px;background:'+(j===i?'var(--accent)':'var(--line)')+'"></i>').join('')+'</div>'
+   +'<div class="grid2">'+(i>0?'<button class="btn alt" data-act="introgo" data-i="'+(i-1)+'">'+esc(_('السابق'))+'</button>':'<button class="btn alt" data-act="fxclose">'+esc(_('تخطّي'))+'</button>')
+   +(i<2?'<button class="btn" data-act="introgo" data-i="'+(i+1)+'">'+esc(_('التالي'))+'</button>':'<button class="btn" data-act="fxclose">'+esc(_('يلا نبدأ'))+'</button>')+'</div></div>');
+}
+FX.introgo=function(d){openIntro(+d.i)};
+function introMark(){try{S.settings.introPending=1;save()}catch(e){}}
+{const r0=render;render=function(){const r=r0.apply(this,arguments);
+  try{if(C.user&&C.profile&&!isCoach()){if(U.hadCoach===false&&C.profile.coachId)introMark();U.hadCoach=!!C.profile.coachId}}catch(e){}
+  try{if(!isCoach()&&C.user&&C.profile&&C.profile.coachId&&S.settings&&S.settings.introPending&&!U.introTimer&&!document.getElementById('fxov')){
+    U.introTimer=setTimeout(()=>{U.introTimer=0;if(S.settings.introPending&&!document.getElementById('fxov')){S.settings.introPending=0;S.settings.introDone=1;save();openIntro(0)}},350)}}catch(e){}
+  return r}}
+})();
+
+/* ===== build 69: client requests (off-plan meal / compressed week), coach review + drafts, calculator & track, 3-step intro ===== */
+{
+const NUM=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)&&n>0?n:0};
+const myCoach=()=>!!(C.user&&C.profile&&C.profile.coachId&&!isCoach());
+const wkKey=()=>dkey(weekStart(new Date()));
+const typeName=t=>t==='off'?_('وجبة خارج الخطة'):_('أسبوعي مضغوط');
+const pend=r=>r&&r.st!=='done';
+U.rq=U.rq||{mine:[],t:0,busy:false};
+const st$=document.createElement('style');st$.id='f540css';
+st$.textContent='.rqf label.f{margin-top:8px}.rqf textarea{width:100%}.rqmac{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.rqmac input{min-width:0;text-align:center}.rqimg{max-width:100%;max-height:200px;border-radius:10px;margin-top:8px;display:block}'
+ +'.rqp{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;background:var(--surface2)}.rqp.wait{background:#f5a62333;color:#f5a623}.rqp.ok{background:#2fbf7133;color:#2fbf71}'
+ +'#ob3{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:24px max(20px,env(safe-area-inset-left,0px)) calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto}'
+ +'#ob3 .obc{max-width:440px;margin:0 auto;width:100%;text-align:center}#ob3 .obi{font-size:56px;margin-bottom:8px}#ob3 .obd{display:flex;gap:6px;justify-content:center;margin:18px 0}#ob3 .obd i{width:8px;height:8px;border-radius:50%;background:var(--line)}#ob3 .obd i.on{background:var(--accent)}'
+ +'#aiq{flex-wrap:wrap!important;overflow:visible!important;display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}#aiq .chip{white-space:normal;text-align:center;line-height:1.5;padding:10px}'
+ +'.sumg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 12px}';
+document.head.appendChild(st$);
+
+function pushProf(){}
+/* ========== 2) طلبات العميل ========== */
+function rqRefresh(force){
+  if(!myCoach()||U.rq.busy||!CLOUD.myRqs)return;
+  if(!force&&Date.now()-U.rq.t<45000)return;
+  U.rq.busy=true;U.rq.t=Date.now();
+  CLOUD.myRqs(C.profile.coachId,C.user.uid).then(L=>{
+    L.sort((a,b)=>b.ts-a.ts);const prev=U.rq.mine;U.rq.mine=L;U.rq.busy=false;
+    const seen=S.settings.rqSeen=S.settings.rqSeen||{};let news=0;
+    L.forEach(r=>{if(r.st==='done'&&!seen[r.id]){seen[r.id]=1;if(U.rq.init)news++}});
+    U.rq.init=true;if(news){save();toast(_('المدرب رد على طلبك ✓'))}
+    if(news||prev.length!==L.length||prev.some((r,i)=>r.st!==(L[i]||{}).st)){if(!U.fxOpen)render()}
+  }).catch(()=>{U.rq.busy=false})}
+function rqStatusCard(){
+  if(!myCoach())return '';
+  const L=(U.rq.mine||[]).filter(r=>pend(r)||Date.now()-(r.ts2||r.ts)<7*864e5).slice(0,4);if(!L.length)return '';
+  return '<div class="card" id="rqcard"><h3 style="margin:0 0 6px">📨 '+esc(_('طلباتك للمدرب'))+'</h3>'+L.map(r=>{
+    const done=r.st==='done';
+    return '<div class="item"><div class="grow"><b>'+esc(typeName(r.type))+'</b> <span class="muted" style="font-size:12px">'+esc(fmtD(r.ts))+'</span>'
+     +(done&&r.reply?'<div class="muted" style="font-size:13px;margin-top:4px;white-space:pre-line" dir="auto">'+esc(r.reply)+'</div>':'')
+     +(done&&r.adj&&(r.adj.k||r.adj.c||r.adj.f)?'<div class="muted" style="font-size:12px">'+esc(_('تعديل باقي اليوم: '))+(r.adj.k||0)+' '+esc(_('سعرة'))+'</div>':'')+'</div>'
+     +'<span class="rqp '+(done?'ok':'wait')+'">'+esc(done?_('تم التعديل بواسطة الكوتش'):_('قيد المراجعة'))+'</span></div>'}).join('')+'</div>'}
+function offForm(){
+  const f=U.rq.f||(U.rq.f={});
+  return '<div class="rqf"><h3 style="margin:0 0 6px">🍽️ '+esc(_('وجبة خارج الخطة'))+'</h3>'
+   +'<div class="card" style="background:var(--surface2);margin:0 0 8px">💚 '+esc(_('وجبة واحدة لا تفسد الخطة — أرسل التفاصيل وسنعيد موازنة باقي اليوم.'))+'</div>'
+   +'<label class="f" for="rq_txt">'+esc(_('إيه اللي أكلته؟'))+'</label><textarea id="rq_txt" rows="2" maxlength="300" placeholder="'+esc(_('مثلا: 2 شريحة بيتزا وكوباية بيبسي'))+'">'+esc(f.txt||'')+'</textarea>'
+   +'<label class="f" for="rq_img">'+esc(_('صورة الوجبة (اختياري)'))+'</label><input id="rq_img" type="file" accept="image/*"><div id="rq_pv"></div>'
+   +'<label class="f">'+esc(_('تقدير السعرات والماكروز'))+'</label><div class="rqmac"><input id="rq_k" inputmode="numeric" placeholder="'+esc(_('سعرة'))+'"><input id="rq_p" inputmode="decimal" placeholder="P"><input id="rq_c" inputmode="decimal" placeholder="C"><input id="rq_f" inputmode="decimal" placeholder="F"></div>'
+   +'<label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" id="rq_need"> <span>'+esc(_('محتاج تقدير المدرب'))+'</span></label>'
+   +'<label class="row" style="gap:8px;margin-top:6px"><input type="checkbox" id="rq_log" checked> <span>'+esc(_('سجّلها في أكل النهاردة (لو كتبت السعرات)'))+'</span></label>'
+   +'<label class="f" for="rq_note">'+esc(_('ملاحظة (اختياري)'))+'</label><textarea id="rq_note" rows="2" maxlength="300"></textarea>'
+   +'<div class="row" style="gap:8px;margin-top:12px"><button class="btn grow" data-act="rqoff" id="rq_go">'+esc(_('ابعت للمدرب'))+'</button><button class="btn line" data-act="fxclose">'+esc(_('إلغاء'))+'</button></div></div>'}
+function wkForm(){
+  const p=S.profile;
+  return '<div class="rqf"><h3 style="margin:0 0 6px">📆 '+esc(_('أسبوعي مضغوط'))+'</h3>'
+   +'<div class="muted" style="margin-bottom:6px">'+esc(_('مشغول الأسبوع ده؟ قول للمدرب عدد الأيام ومدة الجلسة وهو يعيد توزيع التمرين.'))+'</div>'
+   +'<div class="grid2"><div><label class="f" for="rq_d">'+esc(_('الأيام المتاحة هذا الأسبوع'))+'</label><select id="rq_d">'+[1,2,3,4,5,6,7].map(n=>'<option'+(n===(+p.availableDaysPerWeek||3)?' selected':'')+'>'+n+'</option>').join('')+'</select></div>'
+   +'<div><label class="f" for="rq_m">'+esc(_('متوسط دقايق الجلسة'))+'</label><input id="rq_m" inputmode="numeric" maxlength="3" value="'+esc(p.sessionMinutes||45)+'"></div></div>'
+   +'<label class="f" for="rq_why">'+esc(_('سبب الانشغال (باختصار)'))+'</label><textarea id="rq_why" rows="2" maxlength="200"></textarea>'
+   +'<div class="row" style="gap:8px;margin-top:12px"><button class="btn grow" data-act="rqwk" id="rq_go">'+esc(_('ابعت للمدرب'))+'</button><button class="btn line" data-act="fxclose">'+esc(_('إلغاء'))+'</button></div></div>'}
+FX.rqopen=function(d){fxOpen(d.v==='wk'?wkForm():offForm())};
+document.addEventListener('change',ev=>{
+  const t=ev.target;if(!t||t.id!=='rq_img')return;
+  const f=t.files&&t.files[0],pv=$('#rq_pv');if(!f){if(pv)pv.innerHTML='';U.rq.img=null;return}
+  imgToData(f,640,.6).then(u=>{U.rq.img=u;if(pv)pv.innerHTML='<img class="rqimg" alt="" src="'+u+'">'}).catch(()=>{U.rq.img=null;toast(_('الصورة مش مقبولة'))})});
+async function rqSend(data,title,body){
+  const co=C.profile.coachId;
+  data.uid=C.user.uid;data.name=String(C.profile.name||S.profile.name||'').slice(0,60);data.ts=Date.now();data.st='new';
+  await CLOUD.addRq(co,data);
+  try{pushNotify(co,(data.name||_('عميل'))+(isVip(C.profile)?' ⭐':'')+' · '+title,body,'rq-'+C.user.uid)}catch(e){}
+  rqRefresh(true)}
+FX.rqoff=async function(d,btn){
+  if(!myCoach())return;
+  const txt=(($('#rq_txt')||{}).value||'').trim(),note=(($('#rq_note')||{}).value||'').trim();
+  const k=Math.round(NUM(($('#rq_k')||{}).value)),p=NUM(($('#rq_p')||{}).value),c=NUM(($('#rq_c')||{}).value),f=NUM(($('#rq_f')||{}).value);
+  const need=!!($('#rq_need')||{}).checked,img=U.rq.img||null;
+  if(txt.length<2&&!img){toast(_('اكتب إيه اللي أكلته أو ارفق صورة'));return}
+  if(!k&&!need&&!p&&!c&&!f){toast(_('اكتب تقدير السعرات أو اختار «محتاج تقدير المدرب»'));return}
+  const data={type:'off',txt:txt.slice(0,300),need:need||!k};if(note)data.note=note.slice(0,300);
+  if(k)data.k=k;if(p)data.p=p;if(c)data.c=c;if(f)data.f=f;
+  if(img&&img.length<145000)data.img=img;
+  const go=$('#rq_go');if(go)go.disabled=true;
+  try{await rqSend(data,_('وجبة خارج الخطة'),(txt||'📷').slice(0,80)+(k?' · '+k+' '+_('سعرة'):''));
+    if(k&&($('#rq_log')||{}).checked){const key=dkey();(S.meals[key]=S.meals[key]||[]).push({id:uid(),meal:'سناكس',name:(txt||_('وجبة خارج الخطة')).slice(0,40),k,p,c,f,off:1});save()}
+    U.rq.img=null;fxClose();toast(_('اتبعتت للمدرب. وجبة واحدة لا تفسد الخطة 💚'));render()}
+  catch(e){if(go)go.disabled=false;toast(_('حصلت مشكلة، جرب تاني'))}};
+FX.rqwk=async function(){
+  if(!myCoach())return;
+  const days=Math.max(1,Math.min(7,Math.round(NUM(($('#rq_d')||{}).value)))),mins=Math.round(NUM(($('#rq_m')||{}).value)),why=(($('#rq_why')||{}).value||'').trim();
+  if(mins<10||mins>240){toast(_('اكتب مدة الجلسة بالدقايق (من 10 إلى 240)'));return}
+  const go=$('#rq_go');if(go)go.disabled=true;
+  try{await rqSend({type:'wk',days,mins,why:why.slice(0,200)},_('أسبوعي مضغوط'),days+' '+_('أيام')+' · '+mins+' '+_('دقيقة'));
+    fxClose();toast(_('اتبعتت للمدرب ✓'));render()}
+  catch(e){if(go)go.disabled=false;toast(_('حصلت مشكلة، جرب تاني'))}};
+{const o=vFood;vFood=function(){let h=o.apply(this,arguments);
+  if(myCoach())h='<div class="card"><button class="btn alt block" data-act="rqopen" data-v="off">🍽️ '+esc(_('وجبة خارج الخطة'))+'</button></div>'+h;return h}}
+{const o=vTrain;vTrain=function(){let h=o.apply(this,arguments);
+  if(myCoach())h='<div class="card"><button class="btn alt block" data-act="rqopen" data-v="wk">📆 '+esc(_('أسبوعي مضغوط'))+'</button></div>'+h;return h}}
+{const o=vHome;vHome=function(){let h=o.apply(this,arguments);try{h=rqStatusCard()+h}catch(e){}return h}}
+
+/* ========== 4) المدرب: مراجعة الطلبات + مسودة مقترحة ========== */
+U.rqAll=U.rqAll||{L:[],t:0,busy:false};
+function rqCoachRefresh(force){
+  if(!isCoach()||!C.user||U.rqAll.busy||!CLOUD.getRqs)return;
+  if(!force&&Date.now()-U.rqAll.t<30000)return;
+  U.rqAll.busy=true;U.rqAll.t=Date.now();
+  CLOUD.getRqs(C.user.uid).then(L=>{
+    L.sort((a,b)=>b.ts-a.ts);const n0=U.rqAll.L.filter(pend).length;U.rqAll.L=L;U.rqAll.busy=false;
+    try{navBadges()}catch(e){}
+    if(L.filter(pend).length!==n0&&!U.fxOpen)try{render()}catch(e){}
+  }).catch(()=>{U.rqAll.busy=false})}
+const rqOf=uid=>U.rqAll.L.filter(r=>r.uid===uid);
+{const o=navBadges;navBadges=function(){o.apply(this,arguments);
+  try{if(isCoach()&&!isAdminUser()||isCoach()){const b=document.querySelector('#nav button[data-v="clients"]');if(!b)return;const old=b.querySelector('.bdg.rq');if(old)old.remove();
+    const n=(U.rqAll.L||[]).filter(pend).length;if(n>0){const i=document.createElement('i');i.className='bdg rq';i.textContent=n>9?'9+':String(n);b.appendChild(i)}}}catch(e){}}}
+{const o=vClients0;vClients0=function(){let h=o.apply(this,arguments);
+  try{h=h.replace(/(<button class="card btnlike" data-act="copen" data-id="([^"]+)">)/g,(m,tag,id)=>{
+    const L=rqOf(id).filter(pend);if(!L.length)return m;
+    const c=C.clients.find(x=>x.uid===id),vip=isVip(c);
+    return tag+'<div style="margin-bottom:6px"><span class="pill bad">'+(vip?'⭐ VIP · ':'')+L.length+' '+esc(_('طلب جديد'))+'</span></div>'})}catch(e){}
+  return h}}
+/* ---- المسودات ---- */
+function dayKcalOf(det){try{const t=det&&det.T;if(!t)return 0;return targets(t.profile,det.plan||null).kcal||0}catch(e){return 0}}
+function draftOff(r,det){
+  const k=+r.k||0,f=+r.f||0;if(!k)return{k:0,p:0,c:0,f:0,unknown:true};
+  const dk=dayKcalOf(det),cap=dk?Math.round(dk*.2):k,cutK=Math.min(k,cap);
+  const cutF=Math.min(f,Math.round(cutK*.35/9)),cutC=Math.max(0,Math.round((cutK-cutF*9)/4));
+  return{k:-cutK,p:0,c:-cutC,f:-cutF}}
+function draftWk(r,plan){
+  const pg=plan&&plan.program;if(!pg||!Array.isArray(pg.days)||!pg.days.length)return null;
+  const N=Math.max(1,Math.min(7,+r.days||pg.days.length)),cap=Math.max(3,Math.min(8,Math.round((+r.mins||45)/12)));
+  const src=pg.days,S2=Array.from({length:Math.min(N,src.length)},()=>({names:[],ex:[],rx:[]}));let dropped=0;
+  src.forEach((d,i)=>S2[i%S2.length].names.push(d.n));
+  const maxR=Math.max.apply(null,src.map(d=>(d.ex||[]).length));
+  for(let rk=0;rk<maxR;rk++)src.forEach((d,i)=>{const e=(d.ex||[])[rk];if(e==null)return;const t=S2[i%S2.length];
+    if(t.ex.length<cap){t.ex.push(e);t.rx.push(((d.rx||[])[rk])||{})}else dropped++});
+  return{days:S2.map((x,i)=>({n:x.names.join(' + ').slice(0,40)||('جلسة '+(i+1)),ex:x.ex,rx:x.rx.some(o=>o&&Object.keys(o).length)?x.rx:undefined})),dropped,cap}}
+function rqDraftHtml(r,c,det){
+  if(r.st==='done'){return (r.reply?'<div class="muted" style="margin-top:6px;white-space:pre-line" dir="auto">↩ '+esc(r.reply)+'</div>':'')+(r.adj&&(r.adj.k||r.adj.c||r.adj.f)?'<div class="muted" style="font-size:12px">'+esc(_('اتطبّق تعديل: '))+(r.adj.k||0)+' '+esc(_('سعرة'))+'</div>':'')}
+  const id=esc(r.id);let h='<div class="card" style="background:var(--surface2);margin:8px 0 0"><b>📝 '+esc(_('مسودة مقترحة (للمدرب بس)'))+'</b>';
+  if(r.type==='off'){
+    const d=draftOff(r,det);
+    h+='<div class="muted" style="font-size:12px;margin:4px 0 6px">'+esc(d.unknown?_('العميل محتاج تقديرك: اكتب التعديل المناسب لباقي اليوم.'):_('تقدير موازنة باقي اليوم: بنخصم من الكارب والدهون وبنثبّت البروتين. راجعه قبل الاعتماد.'))+'</div>'
+     +'<div class="rqmac"><input id="ra_k_'+id+'" inputmode="numeric" value="'+d.k+'" aria-label="'+esc(_('سعرة'))+'"><input id="ra_p_'+id+'" inputmode="numeric" value="'+d.p+'" aria-label="P"><input id="ra_c_'+id+'" inputmode="numeric" value="'+d.c+'" aria-label="C"><input id="ra_f_'+id+'" inputmode="numeric" value="'+d.f+'" aria-label="F"></div>'
+     +'<div class="muted" style="font-size:11px;margin-top:2px">'+esc(_('سعرة · بروتين · كارب · دهون (سالب = خصم)'))+'</div>'
+     +'<textarea id="rr_'+id+'" rows="2" maxlength="500" placeholder="'+esc(_('رد للعميل (اختياري)'))+'" style="margin-top:6px"></textarea>'
+     +'<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-act="rqapply" data-id="'+id+'">'+esc(_('اعتماد التعديل'))+'</button><button class="btn line sm" data-act="rqreply" data-id="'+id+'">'+esc(_('إرسال رد'))+'</button></div>'}
+  else{
+    const d=draftWk(r,det&&det.plan);
+    if(!d)h+='<div class="muted" style="margin:6px 0">'+esc(_('العميل ملوش برنامج تمرين مكتوب في خطته. اعمل له برنامج من «تعديل الخطة» الأول، أو ابعت رد.'))+'</div>';
+    else h+='<div class="muted" style="font-size:12px;margin:4px 0 6px">'+esc(_('توزيع مقترح حسب الأيام المتاحة ومتوسط الدقايق، بنقدّم أهم التمارين الأول:'))+'</div>'
+      +d.days.map((x,i)=>'<div class="item"><div class="grow" dir="auto"><b>'+(i+1)+'.</b> '+esc(x.n)+'<div class="muted" style="font-size:12px">'+x.ex.map(e=>esc(exName(e))).join('، ')+'</div></div></div>').join('')
+      +(d.dropped?'<div class="muted" style="font-size:12px;margin-top:4px">'+esc(_('اتأجّل للأسبوع الجاي: '))+d.dropped+'</div>':'');
+    h+='<textarea id="rr_'+id+'" rows="2" maxlength="500" placeholder="'+esc(_('رد للعميل (اختياري)'))+'" style="margin-top:6px"></textarea>'
+     +'<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">'+(d?'<button class="btn sm" data-act="rqwkok" data-id="'+id+'">'+esc(_('اعتماد الجدول المقترح'))+'</button><button class="btn alt sm" data-act="rqwkedit" data-id="'+id+'">'+esc(_('تعديل الجدول'))+'</button>':'')+'<button class="btn line sm" data-act="rqreply" data-id="'+id+'">'+esc(_('إرسال رد'))+'</button></div>'}
+  return h+'</div>'}
+function rqCoachCard(c){
+  const det=U.cc&&U.cc.detail,L=rqOf(c.uid).slice(0,8),vip=isVip(c);
+  const info='';
+  if(!L.length)return info;
+  return info+'<div class="card" id="rqcc"><h3 style="margin:0 0 6px">📨 '+esc(_('طلبات العميل'))+(vip?' <span class="pill good">⭐ VIP</span>':'')+'</h3>'
+   +L.map(r=>'<div class="item" style="display:block"><div class="row sp"><b>'+esc(typeName(r.type))+'</b><span class="rqp '+(r.st==='done'?'ok':'wait')+'">'+esc(r.st==='done'?_('تم'):_('جديد'))+'</span></div>'
+    +'<div class="muted" style="font-size:12px">'+esc(fmtD(r.ts))+'</div>'
+    +(r.type==='off'?'<div dir="auto" style="margin-top:4px">'+esc(r.txt||'')+'</div>'+(r.img?'<img class="rqimg" alt="" src="'+esc(r.img)+'">':'')
+       +'<div class="muted" style="font-size:13px;margin-top:4px">'+(r.k?r.k+' '+esc(_('سعرة'))+' · P '+(r.p||0)+' · C '+(r.c||0)+' · F '+(r.f||0):esc(_('محتاج تقدير المدرب')))+'</div>'+(r.note?'<div class="muted" style="font-size:13px" dir="auto">'+esc(r.note)+'</div>':'')
+      :'<div style="margin-top:4px">'+r.days+' '+esc(_('أيام'))+' · '+r.mins+' '+esc(_('دقيقة'))+'</div>'+(r.why?'<div class="muted" style="font-size:13px" dir="auto">'+esc(r.why)+'</div>':''))
+    +rqDraftHtml(r,c,det)+'</div>').join('')+'</div>'}
+{const o=vClientDetail;vClientDetail=function(){let h=o.apply(this,arguments);try{const c=U.cc&&U.cc.sel;if(c&&U.cc.detail&&!U.cc.detail.loading)h=rqCoachCard(c)+h}catch(e){}return h}}
+const rqById=id=>(U.rqAll.L||[]).find(x=>x.id===id);
+const getv=(id,p)=>Math.round(NUM(String(($('#'+p+'_'+id)||{}).value||'').replace('-','')))*(String(($('#'+p+'_'+id)||{}).value||'').trim().startsWith('-')?-1:1);
+async function rqFinish(r,patch,note){
+  const c=U.cc.sel;patch.st='done';patch.ts2=Date.now();
+  await CLOUD.updRq(C.user.uid,r.id,patch);Object.assign(r,patch);
+  try{pushNotify(c.uid,_('رد المدرب على طلبك'),(patch.reply||typeName(r.type)).slice(0,90),'rqr-'+r.id)}catch(e){}
+  toast(note||_('اتبعت الرد ✓'));try{navBadges()}catch(e){}renderCoachApp()}
+FX.rqreply=async function(d){const r=rqById(d.id);if(!r)return;const reply=(($('#rr_'+d.id)||{}).value||'').trim();
+  if(!reply){toast(_('اكتب الرد الأول'));return}
+  try{await rqFinish(r,{reply:reply.slice(0,600)})}catch(e){toast(_('حصلت مشكلة، جرب تاني'))}};
+FX.rqapply=async function(d){
+  const r=rqById(d.id),det=U.cc&&U.cc.detail;if(!r||!det)return;
+  const adj={k:getv(d.id,'ra_k'),p:getv(d.id,'ra_p'),c:getv(d.id,'ra_c'),f:getv(d.id,'ra_f')};
+  if(!adj.k&&!adj.p&&!adj.c&&!adj.f){toast(_('اكتب أرقام التعديل أو ابعت رد بس'));return}
+  const reply=(($('#rr_'+d.id)||{}).value||'').trim();
+  try{const plan=Object.assign({},det.plan||{},{updated:Date.now(),adj:{d:dkey(),k:adj.k,p:adj.p,c:adj.c,f:adj.f}});
+    await CLOUD.setPlan(U.cc.sel.uid,plan);det.plan=plan;
+    await rqFinish(r,{adj,reply:(reply||_('اتعدّل باقي يومك. وجبة واحدة مش هتفرق 💪')).slice(0,600)},_('اتطبّق التعديل ✓'))}
+  catch(e){toast(_('حصلت مشكلة، جرب تاني'))}};
+FX.rqwkok=async function(d){
+  const r=rqById(d.id),det=U.cc&&U.cc.detail;if(!r||!det)return;const dr=draftWk(r,det.plan);if(!dr){toast(_('مفيش برنامج للعميل'));return}
+  const reply=(($('#rr_'+d.id)||{}).value||'').trim();
+  try{const days=dr.days.map(x=>{const o={n:x.n,ex:x.ex};if(x.rx)o.rx=x.rx;return o});
+    const plan=Object.assign({},det.plan,{updated:Date.now(),wkx:{wk:wkKey(),days}});
+    await CLOUD.setPlan(U.cc.sel.uid,plan);det.plan=plan;
+    await rqFinish(r,{reply:(reply||_('عدّلت جدول تمرينك لهذا الأسبوع حسب وقتك. الأسبوع الجاي هيرجع الجدول العادي.')).slice(0,600)},_('اتطبّق الجدول ✓'))}
+  catch(e){toast(_('حصلت مشكلة، جرب تاني'))}};
+FX.rqwkedit=function(d){
+  const r=rqById(d.id),det=U.cc&&U.cc.detail;if(!r||!det||!det.T)return;const dr=draftWk(r,det.plan);if(!dr){toast(_('مفيش برنامج للعميل'));return}
+  const pl=normPlan(det.plan);pl.program=Object.assign({},pl.program,{days:dr.days.map(x=>{const o={n:x.n,ex:x.ex.slice()};if(x.rx)o.rx=x.rx;return o})});
+  U.cc.edit=pl;renderCoachApp();window.scrollTo(0,0);toast(_('ده جدول مقترح. عدّله وبعدين دوس حفظ الخطة (هيبقى الجدول الأساسي).'))};
+
+/* ========== 5) تطبيق التعديلات عند العميل ========== */
+{const o=syncPlanProgram;syncPlanProgram=function(){
+  const pl=C.plan;
+  if(pl&&pl.wkx&&pl.wkx.wk===wkKey()&&pl.program&&Array.isArray(pl.wkx.days)){
+    const real=pl.program;pl.program=Object.assign({},real,{days:pl.wkx.days});
+    try{o.apply(this,arguments)}finally{pl.program=real}}
+  else o.apply(this,arguments)}
+ try{syncPlanProgram()}catch(e){}}
+
+/* ========== 6) النسخة الاحتياطية + تقرير الأسبوع + المساعد + ملخصات ========== */
+{const o=backupObj;backupObj=function(){const b=o.apply(this,arguments);try{if(U.rq&&U.rq.mine&&U.rq.mine.length)b.requests=U.rq.mine.map(r=>{const x=Object.assign({},r);delete x.img;return x})}catch(e){}return b}}
+{const o=weekText;weekText=function(R){let t=o.apply(this,arguments);
+  try{const P=(U.rqAll.L||[]).filter(pend);if(P.length){const v=P.filter(r=>{const c=(C.clients||[]).find(x=>x.uid===r.uid);return c&&isVip(c)}).length;
+    t+='\n\n'+_('طلبات مفتوحة: ')+P.length+(v?' (⭐ VIP: '+v+')':'')+' — '+_('وجبة خارج الخطة: ')+P.filter(r=>r.type==='off').length+' · '+_('أسبوعي مضغوط: ')+P.filter(r=>r.type==='wk').length}}catch(e){}
+  return t}}
+{const o=weekCard;weekCard=function(){let h=o.apply(this,arguments);
+  try{const P=(U.rqAll.L||[]).filter(pend);if(h&&P.length){const v=P.filter(r=>{const c=(C.clients||[]).find(x=>x.uid===r.uid);return c&&isVip(c)}).length;
+    h=h.replace(/<\/div>$/,'<div class="muted" style="margin-top:8px">📨 '+esc(_('طلبات مفتوحة: '))+P.length+(v?' · ⭐ VIP '+v:'')+'</div></div>')}}catch(e){}
+  return h}}
+function sumCards(items){return '<div class="sumg">'+items.map(x=>'<div class="stat"><b class="num">'+x[0]+'</b><span class="muted">'+esc(x[1])+'</span></div>').join('')+'</div>'}
+function coachSumHtml(){
+  const cl=(C.clients||[]).filter(c=>!c.blocked),P=(U.rqAll.L||[]).filter(pend);
+  const today=dkey(),act=cl.filter(c=>((c.summary||{}).lastActive||'')===today).length;
+  const idle=cl.filter(c=>{const la=(c.summary||{}).lastActive;return !la||Math.round((parseKey(today)-parseKey(la))/864e5)>=3}).length;
+  return sumCards([[cl.length,_('عميل')],[act,_('نشط النهاردة')],[idle,_('محتاج متابعة')],[P.length,_('طلب مفتوح')],[cl.filter(isVip).length,'⭐ VIP']])}
+{const o=vAi;vAi=function(){let h=o.apply(this,arguments);try{if(isCoach()&&C.user)h=coachSumHtml()+h}catch(e){}return h}}
+{const o=vAdmin;vAdmin=function(){let h=o.apply(this,arguments);
+  try{const L=(C.coaches||[]).filter(c=>c.uid!==(C.user&&C.user.uid));if(L.length){const tot=Object.values(C.cnt||{}).reduce((a,n)=>a+(+n||0),0),soon=L.filter(c=>accState(c)==='active'&&daysLeft(effUntil(c))<=7).length;
+    h=h.replace('</h2>','</h2>'+sumCards([[L.filter(c=>accState(c)==='pending').length,_('في الانتظار')],[tot,_('إجمالي العملاء')],[soon,_('اشتراكهم قرّب يخلص')]]))}}catch(e){}
+  return h}}
+window.__aiX=function(L){
+  if(!isCoach())return L;
+  return L.concat([_('اقترحلي بدائل لوجبة خارج الخطة بنفس الماكروز تقريباً'),_('إزاي أعدّل أسبوع مضغوط لعميل عنده 3 أيام بس؟'),_('لخّصلي عملائي: مين نشط ومين محتاج متابعة؟')]).filter((q,i,a)=>a.indexOf(q)===i)};
+
+/* ========== ربط كل ده بالرسم ========== */
+{const o=render;render=function(){
+  o.apply(this,arguments);
+  try{if(C.user&&C.profile){if(isCoach())rqCoachRefresh();else if(myCoach())rqRefresh()}}catch(e){}}}
+}
 
 /* ================= init ================= */
 $('#today').textContent=AR(new Date(),{weekday:'long',day:'numeric',month:'long'});
