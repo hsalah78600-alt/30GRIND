@@ -2941,7 +2941,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='66';
+const APP_BUILD='67';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -5047,6 +5047,15 @@ FX.cdset=function(d){const e=U.cc&&U.cc.edit;if(!e)return;const to=d.v==='r'?'r'
   const p=s0.apply(this,arguments);
   if(patched)try{C0.setPlan=orig}catch(x){}
   return p}}
+})();
+
+/* ===== build 67: compact text boxes that scroll inside instead of growing tall ===== */
+(function(){
+const st=document.createElement('style');st.id='f530css';
+st.textContent='textarea{min-height:64px!important;max-height:112px!important;overflow-y:auto!important;resize:none!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;line-height:1.6}'
+ +'#aio_t{height:104px!important;min-height:104px!important}'
+ +'#aiin{max-height:96px!important}';
+document.head.appendChild(st);
 })();
 
 /* ================= init ================= */
