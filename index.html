@@ -1856,10 +1856,9 @@ function vPlanEditor(){
   const ml=e.meals||[],mealNow=U.cc.meal||'فطار';
   h+=_('<div class="card"><h3>خطة الأكل</h3>');
   if(!ml.length)h+=_('<div class="muted" style="margin-top:4px">لسه مفيش أكل. ضيف أصناف تحت وهتظهر عند العميل مع زر تسجيل.</div>');
-  MEALS.forEach(m=>{const it=ml.filter(x=>x.meal===m);if(!it.length)return;
-    h+='<div class="muted" style="margin:8px 0 0">'+_(m)+'</div>'+it.map(x=>'<div class="item"><div class="grow">'+mealLabel(x)+'<div class="muted num">'+fmt(x.k)+_(' سعر · ب ')+fmt(x.p)+_(' · ك ')+fmt(x.c)+_(' · د ')+fmt(x.f)+'</div>'+per100Line(x)+'</div><button class="x" data-act="cmdel" data-id="'+esc(x.id)+_('" aria-label="مسح">✕</button></div>')).join('')});
+  h+=planListHtml(e,ml);
   if(ml.length)h+=_('<div class="muted num" style="margin-top:8px">إجمالي الخطة ')+fmt(ml.reduce((a,x)=>a+(+x.k||0),0))+_(' سعر · بروتين ')+fmt(ml.reduce((a,x)=>a+(+x.p||0),0))+_(' جم</div>');
-  h+=_('<div class="muted" style="margin:14px 0 6px">أضف صنف في وجبة:</div>')+chips(MEALS.map(m=>[m,_(m)]),mealNow,'cmeal')
+  h+=_('<div class="muted" style="margin:14px 0 6px">أضف صنف في وجبة:</div>')+chips(planSlotsFor(e).map(m=>[m,_(m)]),mealNow,'cmeal')
     +_('<div class="row" style="margin:10px 0"><label class="f" for="cfq" style="margin:0">الكمية (جم أو مل)</label><input id="cfq" inputmode="decimal" value="')+esc(U.cc.fqty||'100')+'" style="max-width:100px"></div>'
     +_('<input id="cfsearch" placeholder="دوّر على أكلة أو مشروب" aria-label="بحث" value="')+esc(U.cc.fq||'')+'" style="margin-bottom:8px">'+chips(CATS.filter(c=>!['fav','mine'].includes(c[0])).map(c=>[c[0],_(c[1])]),U.cc.fcat||'all','ccat')+'<div id="cflist" class="flist">'+cfList(U.cc.fq)+'</div><div id="cfoff"></div>'
     +'<div class="card" style="margin-top:12px"><h3>'+_('صنف مخصص')+'</h3>'+ccBoxHtml()+'</div></div>';
@@ -2941,7 +2940,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='67';
+const APP_BUILD='68';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -3065,14 +3064,42 @@ FX.profgo=function(){S.tab='more';S.sub='set';saveLocal();render();window.scroll
 })();
 
 /* ===== AI diet organizer (coach) + meal check-off (client) + adherence to coach ===== */
-function aiOrgBox(){const v=(U.cc&&U.cc.orgText)||'';
-  return '<div class="card" style="border:1px dashed var(--accent)"><h3 style="margin:0 0 4px">🧾 '+esc(_('نظّم نظام الأكل بالذكاء الاصطناعي'))+'</h3><div class="muted" style="margin-bottom:8px;font-size:13px">'+esc(_('الصق أو اكتب نظام الأكل زي ما هو (وجبات وكميات)، والذكاء الاصطناعي هيقسّمه على الوجبات ويحسب الجرامات والسعرات. تراجعه وتعدّل وبعدين تحفظ.'))+'</div>'
-   +'<textarea id="aio_t" rows="7" maxlength="4000" placeholder="'+esc(_('مثلا:\nفطار: 3 بيضة + 2 توست + خيار\nغداء: 200 جم رز + 150 جم فراخ مشوية + سلطة\nعشا: زبادي يوناني + 30 جم شوفان\nسناك: موزة'))+'" aria-label="'+esc(_('نظام الأكل'))+'">'+esc(v)+'</textarea>'
-   +'<button class="btn block" style="margin-top:8px" data-act="aiorg">'+esc(_('نظّم الأكل'))+'</button><div class="muted" id="aio_s" style="margin-top:6px"></div></div>'}
-document.addEventListener('input',e=>{if(e.target&&e.target.id==='aio_t'&&U.cc)U.cc.orgText=e.target.value});
-function mealsFromAi(list){
+/* ----- خانات الوجبات (للخطة بس): فطار / سناك الصبح / غدا / سناك العصر / سناك قبل التمرين / عشا ----- */
+const PS_PRE='سناك قبل التمرين';
+const PS_DEF_R=['فطار','سناك الصبح','غدا','سناك العصر','عشا'];
+const PS_DEF_T=['فطار','سناك الصبح','غدا','سناك العصر',PS_PRE,'عشا'];
+const PS_KNOWN=PS_DEF_T.concat(['سناكس']);
+function slotOrder(order,def,items){
+  const out=[];(Array.isArray(order)?order:[]).forEach(x=>{if(PS_KNOWN.indexOf(x)>=0&&out.indexOf(x)<0)out.push(x)});
+  def.forEach(x=>{if(out.indexOf(x)<0)out.push(x)});
+  (items||[]).forEach(x=>{if(out.indexOf(x.meal)<0)out.push(x.meal)});
+  return out}
+function slotKnown(x){return PS_KNOWN.indexOf(x)>=0}
+function planLists(e){return e.dset==='r'?{t:e._tm||[],r:e.meals||[]}:{t:e.meals||[],r:e.restMeals||[]}}
+function setPlanLists(e,t,r){
+  if(t){if(e.dset==='r')e._tm=t;else e.meals=t}
+  if(r){if(e.dset==='r')e.meals=r;else e.restMeals=r}}
+function aiOrgBox(){const vt=(U.cc&&U.cc.orgText)||'',vr=(U.cc&&U.cc.orgRest)||'';
+  const ta=(id,v,ph,lab)=>'<label class="f" for="'+id+'">'+esc(lab)+'</label><textarea id="'+id+'" rows="3" maxlength="4000" placeholder="'+esc(ph)+'" aria-label="'+esc(lab)+'">'+esc(v)+'</textarea>';
+  return '<div class="card" style="border:1px dashed var(--accent)"><h3 style="margin:0 0 4px">🧾 '+esc(_('نظّم نظام الأكل بالذكاء الاصطناعي'))+'</h3><div class="muted" style="margin-bottom:8px;font-size:13px">'+esc(_('الصق نظام أيام التمرين في الخانة الأولى ونظام أيام الراحة في التانية (أو واحدة بس). الذكاء الاصطناعي هيقسّم كل واحدة على الوجبات والسناكس ويحسب الجرامات والسعرات. تراجعه وتعدّل وبعدين تحفظ.'))+'</div>'
+   +ta('aio_t',vt,_('مثلا:\nفطار: 3 بيضة + 2 توست + خيار\nسناك: موزة\nغداء: 200 جم رز + 150 جم فراخ مشوية\nسناك قبل التمرين: تمر + قهوة\nعشا: زبادي يوناني + 30 جم شوفان'),'🏋️ '+_('نظام أيام التمرين'))
+   +'<div style="height:8px"></div>'+ta('aio_r',vr,_('الصق هنا نظام أيام الراحة'),'😴 '+_('نظام أيام الراحة'))
+   +'<button class="btn block" style="margin-top:8px" data-act="aiorg">'+esc(_('نظّم الأكل'))+'</button><div class="muted" id="aio_s" style="margin-top:6px;white-space:pre-line"></div></div>'}
+document.addEventListener('input',e=>{const i=e.target&&e.target.id;if(!U.cc)return;if(i==='aio_t')U.cc.orgText=e.target.value;else if(i==='aio_r')U.cc.orgRest=e.target.value});
+function slotFromAi(raw,last,kind){
+  const r=String(raw||'').toLowerCase().trim();
+  if(PS_KNOWN.indexOf(String(raw||'').trim())>=0&&String(raw).trim()!=='سناكس'){const v=String(raw).trim();return v===PS_PRE&&kind==='rest'?'سناك العصر':v}
+  if(/قبل.*تمرين|pre.?workout/.test(r))return kind==='rest'?'سناك العصر':PS_PRE;
+  const m=MEAL_MAP[r];
+  if(m==='فطار'||m==='غدا'||m==='عشا')return m;
+  /* سناك عام: بنحدده من آخر وجبة أساسية قبله */
+  if(last==='غدا')return 'سناك العصر';
+  if(last==='عشا')return 'سناكس';
+  return 'سناك الصبح'}
+function mealsFromAi(list,kind){
+  let last='';
   return list.map(x=>{
-    const meal=MEAL_MAP[String(x.meal).toLowerCase().trim()]||'سناكس';
+    const meal=slotFromAi(x.meal,last,kind);if(meal==='فطار'||meal==='غدا'||meal==='عشا')last=meal;
     if(!(+x.k>0)&&(+x.p>0||+x.c>0||+x.f>0))x.k=Math.round(4*(+x.p||0)+4*(+x.c||0)+9*(+x.f||0));
     const per=v=>v/x.g*100,mine={n:x.name,k:per(x.k),p:per(x.p),c:per(x.c),f:per(x.f),u:'g'};
     let f=mine,hit=null;
@@ -3081,22 +3108,28 @@ function mealsFromAi(list){
       if(mine.k>0){if(Math.abs(hit.k-mine.k)/mine.k<.35)f=hit}
       else{f=hit;x.est=1}/* الذكاء الاصطناعي رجّع صفر: ناخد القيم من قاعدة بيانات الأكل */}
     const e=mealEntry(f,Math.round(x.g),meal);if(!(e.k>0))e.est=1;if(x.q)e.q=String(x.q).slice(0,40);if(x.est)e.est=1;return e})
-   .sort((a,b)=>MEALS.indexOf(a.meal)-MEALS.indexOf(b.meal));
+   .sort((a,b)=>(PS_DEF_T.indexOf(a.meal)+1||99)-(PS_DEF_T.indexOf(b.meal)+1||99));
 }
 FX.aiorg=async function(d,t){
   const e=U.cc&&U.cc.edit,c=U.cc&&U.cc.sel;if(!e||!c)return;
-  const text=(($('#aio_t')||{}).value||'').trim();if(text.length<4){toast(_('اكتب نظام الأكل الأول'));return}
-  if((e.meals||[]).length&&!confirm(_('الأكل المنظّم هيستبدل الأكل الموجود في الخطة. تكمل؟')))return;
-  const st=$('#aio_s');t.disabled=true;if(st)st.textContent=_('بنقسّم الأكل… ممكن ياخد نص دقيقة');
-  const r=await aiCall('/organize',{text,lang:LANG});
+  const tt=(($('#aio_t')||{}).value||'').trim(),tr=(($('#aio_r')||{}).value||'').trim();
+  const doT=tt.length>=4,doR=tr.length>=4;
+  if(!doT&&!doR){toast(_('اكتب نظام الأكل الأول'));return}
+  const L=planLists(e);
+  if(((doT&&L.t.length)||(doR&&L.r.length))&&!confirm(_('الأكل المنظّم هيستبدل الأكل الموجود في الخطة. تكمل؟')))return;
+  const st=$('#aio_s');t.disabled=true;if(st)st.textContent=_('بنقسّم الأكل… ممكن ياخد دقيقة');
+  let outT=null,outR=null,errs=[],note='';
+  if(doT){const r=await aiCall('/organize',{text:tt,lang:LANG,kind:'train'});if(r.err)errs.push('🏋️ '+r.err);else{outT=mealsFromAi(r.j.meals||[],'train');note=r.j.note||note}}
+  if(doR){const r=await aiCall('/organize',{text:tr,lang:LANG,kind:'rest'});if(r.err)errs.push('😴 '+r.err);else{outR=mealsFromAi(r.j.meals||[],'rest');note=note||r.j.note||''}}
   t.disabled=false;
-  if(r.err){if(st)st.textContent=r.err;return}
   const ed=U.cc.edit;if(!ed)return;
-  ed.meals=mealsFromAi(r.j.meals||[]);
-  if(r.j.note&&!ed.note)ed.note=r.j.note;
+  if(!outT&&!outR){if(st)st.textContent=errs.join('\n');return}
+  setPlanLists(ed,outT,outR);
+  if(note&&!ed.note)ed.note=note;
+  if(outT)U.cc.orgText='';if(outR)U.cc.orgRest='';
   saveDraft();renderCoachApp();window.scrollTo(0,0);
-  const est=ed.meals.filter(x=>x.est).length;
-  toast(est?_('اتنظّم الأكل. في ')+est+_(' صنف كميته تقديرية، راجعهم وبعدين دوس حفظ الخطة'):_('اتنظّم الأكل. راجعه وبعدين دوس حفظ الخطة'));
+  const all=(outT||[]).concat(outR||[]),est=all.filter(x=>x.est).length;
+  toast((errs.length?_('اتنظّم جزء بس. ')+errs.join(' '):'')+(est?_('اتنظّم الأكل. في ')+est+_(' صنف كميته تقديرية، راجعهم وبعدين دوس حفظ الخطة'):_('اتنظّم الأكل. راجعه وبعدين دوس حفظ الخطة')));
 };
 /* ---- client: check off planned meals ---- */
 const planDone=(k,id)=>(S.meals[k]||[]).some(e=>e.pid===id);
@@ -3107,7 +3140,7 @@ planMealsHtml=function(){
   const pl=activePlan(),L=(pl&&pl.meals)||[];if(!L.length||isCoach())return '';
   const k=dkey(),st=planStats(k),pct=st.tot?Math.round(st.dn/st.tot*100):0;
   let h='<h2>'+esc(_('خطة أكلك من المدرب'))+'</h2><div class="card"><div class="row sp"><b>'+esc(_('النهاردة'))+'</b><b class="num">'+st.dn+' / '+st.tot+' · '+pct+'%</b></div><div class="pbar" role="progressbar" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div><div class="muted" style="font-size:12px">'+esc(_('علّم على كل صنف بعد ما تاكله، وهيتسجّل في أكلك النهاردة.'))+'</div>';
-  MEALS.forEach(m=>{const it=L.filter(x=>x.meal===m);if(!it.length)return;
+  slotOrder(pl.order,PS_DEF_T,L).forEach(m=>{const it=L.filter(x=>x.meal===m);if(!it.length)return;
     const dn=it.filter(x=>planDone(k,x.id)).length,full=dn===it.length;
     h+='<div class="pmeal'+(full?' full':'')+'"><div class="row sp"><b>'+esc(_(m))+' <span class="muted num" style="font-weight:400">'+dn+'/'+it.length+'</span></b><button class="btn'+(full?' alt':'')+' sm" data-act="ptickmeal" data-v="'+esc(m)+'">'+esc(full?_('✓ الوجبة تمت'):_('تمت الوجبة كلها'))+'</button></div>'
      +it.map(x=>{const on=planDone(k,x.id);return '<div class="pitem'+(on?' on':'')+'"><button class="ptick" data-act="ptick" data-id="'+esc(x.id)+'" role="checkbox" aria-checked="'+on+'" aria-label="'+esc(mealName(x))+'">'+(on?'✓':'')+'</button><div class="grow"><div class="pname">'+mealLabel(x)+(x.q?' <span class="muted">('+esc(x.q)+')</span>':'')+(x.est?'<span class="pest">'+esc(_('تقديري'))+'</span>':'')+'</div><div class="muted num" style="font-size:12px">'+fmt(x.k)+_(' سعر · ب ')+fmt(x.p)+_(' · ك ')+fmt(x.c)+_(' · د ')+fmt(x.f)+'</div></div></div>'}).join('')+'</div>'});
@@ -3135,10 +3168,12 @@ FX.ptickmeal=function(d){const pl=activePlan(),it=((pl&&pl.meals)||[]).filter(y=
     let x='';
     if(a.pl!=null)x+='<div style="margin-top:8px"><div class="row sp" style="font-size:13px"><span>'+esc(_('الالتزام بخطة الأكل'))+'</span><b class="num">'+a.pl+'%</b></div><div class="pbar" style="margin-top:3px"><i style="width:'+a.pl+'%"></i></div></div>';
     if(t.pt){x+='<div style="margin-top:12px;font-size:13px"><b>'+esc(_('خطة الأكل النهاردة'))+': '+t.pd+' / '+t.pt+'</b><div class="row wrap" style="gap:6px;margin-top:6px">'
-      +MEALS.filter(m=>t.pm&&t.pm[m]).map(m=>{const v=t.pm[m];return '<span class="pill'+(v[0]===v[1]?' good':'')+'">'+esc(_(m))+' '+v[0]+'/'+v[1]+'</span>'}).join('')+'</div>'
+      +PS_DEF_T.concat(['سناكس']).concat(MEALS).filter((m,i,a)=>a.indexOf(m)===i&&t.pm&&t.pm[m]).map(m=>{const v=t.pm[m];return '<span class="pill'+(v[0]===v[1]?' good':'')+'">'+esc(_(m))+' '+v[0]+'/'+v[1]+'</span>'}).join('')+'</div>'
       +((t.pdn&&t.pdn.length)?'<div class="muted" style="margin-top:6px;font-size:12px">'+esc(_('اللي أكله: '))+t.pdn.map(esc).join('، ')+'</div>':'')+'</div>'}
     return h.replace(/<\/div>$/,x+'</div>')};
 })();
+
+{const o=planItemMeal;planItemMeal=function(x,meal){const r=o.apply(this,arguments);if(MEALS.indexOf(r.meal)<0)r.meal='سناكس';return r}}
 
 /* ===== app settings for every role (theme / language) + theme-color sync ===== */
 function settingsCard(){
@@ -4983,7 +5018,7 @@ const hasDay=pl=>!!(pl&&((pl.restMeals&&pl.restMeals.length)||nz(pl.restTargets)
 window.__dayHook=function(p){
   if(isCoach()||dayMode(p)!=='r')return p;
   const rm=p.restMeals||[];if(!rm.length&&!nz(p.restTargets))return p;
-  const q=Object.assign({},p);if(rm.length)q.meals=rm;
+  const q=Object.assign({},p);if(rm.length){q.meals=rm;q.order=p.restOrder||null}
   if(nz(p.restTargets)){const t=Object.assign({},p.targets),rt=p.restTargets;
     ['kcal','p','c','f'].forEach(k=>{if(+rt[k]>0)t[k]=+rt[k];else if(k==='c'&&+rt.kcal>0)delete t.c});q.targets=t}
   return q};
@@ -5016,10 +5051,10 @@ FX.daytog=function(d){
   return h.replace(/<\/div>$/,'<div class="muted" style="font-size:12px;margin-top:8px">'+esc(t.dm==='r'?_('اختار النهاردة: يوم راحة 😴'):_('اختار النهاردة: يوم تمرين 🏋️'))+'</div></div>')}}
 
 /* ---------- coach editor ---------- */
-function commit(e){if(e&&e.dset==='r'){e.restMeals=e.meals||[];e.meals=e._tm||[];e.dset='t';e._tm=null}}
+function commit(e){if(e&&e.dset==='r'){e.restMeals=e.meals||[];e.meals=e._tm||[];e.restOrder=e.order;e.order=e._to;e._to=null;e.dset='t';e._tm=null}}
 FX.cdset=function(d){const e=U.cc&&U.cc.edit;if(!e)return;const to=d.v==='r'?'r':'t';if((e.dset||'t')===to)return;
-  if(to==='r'){e._tm=e.meals||[];e.meals=e.restMeals||[];e.restTargets=e.restTargets||{}}
-  else{e.restMeals=e.meals||[];e.meals=e._tm||[];e._tm=null}
+  if(to==='r'){e._tm=e.meals||[];e.meals=e.restMeals||[];e._to=e.order;e.order=e.restOrder;e.restTargets=e.restTargets||{}}
+  else{e.restMeals=e.meals||[];e.meals=e._tm||[];e._tm=null;e.restOrder=e.order;e.order=e._to;e._to=null}
   e.dset=to;renderCoachApp()};
 {const o=vPlanEditor;vPlanEditor=function(){
   let h=o.apply(this,arguments);
@@ -5042,7 +5077,11 @@ FX.cdset=function(d){const e=U.cc&&U.cc.edit;if(!e)return;const to=d.v==='r'?'r'
       plan.restMeals=(e.restMeals||[]).map(x=>({id:x.id,meal:x.meal,name:x.name,fid:x.fid||'',g:+x.g||0,u:x.u||'',k:+x.k||0,p:+x.p||0,c:+x.c||0,f:+x.f||0}));
       const rt=e.restTargets||{};const o={kcal:num(rt.kcal),p:num(rt.p),c:num(rt.c),f:num(rt.f)};
       if(nz(o))plan.restTargets=o;else delete plan.restTargets;
-      if(!plan.restMeals.length)delete plan.restMeals}catch(x){}
+      if(!plan.restMeals.length)delete plan.restMeals;
+      const so=(ord,def,list)=>{const o=slotOrder(ord,def,list);return o.length?o:null};
+      const to=Array.isArray(e.order)&&e.order.length?so(e.order,PS_DEF_T,e.meals||[]):null,ro=Array.isArray(e.restOrder)&&e.restOrder.length?so(e.restOrder,PS_DEF_R,e.restMeals||[]):null;
+      if(to)plan.order=to;else delete plan.order;
+      if(ro&&plan.restMeals)plan.restOrder=ro;else delete plan.restOrder}catch(x){}
     return orig.call(C0,uid,plan)};patched=true}}catch(x){}
   const p=s0.apply(this,arguments);
   if(patched)try{C0.setPlan=orig}catch(x){}
@@ -5057,6 +5096,33 @@ st.textContent='textarea{min-height:64px!important;max-height:112px!important;ov
  +'#aiin{max-height:96px!important}';
 document.head.appendChild(st);
 })();
+
+/* ===== build 68: plan slots (snacks, pre-workout) + reorder meals/snacks in the coach editor ===== */
+function planSlotsFor(e){return e.dset==='r'?PS_DEF_R:PS_DEF_T}
+function planListHtml(e,ml){
+  const ord=slotOrder(e.order,planSlotsFor(e),ml),vis=ord.filter(m=>ml.some(x=>x.meal===m));
+  const ar=(act,k,v,g,lab)=>'<button class="x mvb" data-act="'+act+'" data-'+k+'="'+esc(v)+'" aria-label="'+esc(lab)+'">'+g+'</button>';
+  let h='';
+  vis.forEach((m,vi)=>{const it=ml.filter(x=>x.meal===m);
+    h+='<div class="row sp" style="margin:12px 0 2px"><b>'+esc(_(m))+'</b><span class="row" style="gap:4px">'
+      +(vi>0?ar('cslotup','s',m,'▲',_('حرّك الوجبة لفوق')):'')+(vi<vis.length-1?ar('cslotdn','s',m,'▼',_('حرّك الوجبة لتحت')):'')+'</span></div>';
+    h+=it.map((x,i)=>'<div class="item"><div class="grow">'+mealLabel(x)+'<div class="muted num">'+fmt(x.k)+_(' سعر · ب ')+fmt(x.p)+_(' · ك ')+fmt(x.c)+_(' · د ')+fmt(x.f)+'</div>'+per100Line(x)+'</div>'
+      +'<span class="row" style="gap:2px">'+(i>0?ar('cmup','id',x.id,'▲',_('حرّك الصنف لفوق')):'')+(i<it.length-1?ar('cmdn','id',x.id,'▼',_('حرّك الصنف لتحت')):'')+'</span>'
+      +'<button class="x" data-act="cmdel" data-id="'+esc(x.id)+'" aria-label="'+esc(_('مسح'))+'">✕</button></div>').join('')});
+  return h}
+function moveSlot(s,dir){
+  const e=U.cc&&U.cc.edit;if(!e)return;const ml=e.meals||[];
+  const ord=slotOrder(e.order,planSlotsFor(e),ml),vis=ord.filter(m=>ml.some(x=>x.meal===m));
+  const i=vis.indexOf(s),j=i+dir;if(i<0||j<0||j>=vis.length)return;
+  const a=ord.indexOf(vis[i]),b=ord.indexOf(vis[j]);const t=ord[a];ord[a]=ord[b];ord[b]=t;
+  e.order=ord;try{saveDraft()}catch(x){}renderCoachApp()}
+function moveItem(id,dir){
+  const e=U.cc&&U.cc.edit;if(!e)return;const ml=e.meals||[],x=ml.find(y=>y.id===id);if(!x)return;
+  const same=ml.filter(y=>y.meal===x.meal),o=same[same.indexOf(x)+dir];if(!o)return;
+  const a=ml.indexOf(x),b=ml.indexOf(o);ml[a]=o;ml[b]=x;
+  try{saveDraft()}catch(z){}renderCoachApp()}
+FX.cslotup=d=>moveSlot(d.s,-1);FX.cslotdn=d=>moveSlot(d.s,1);
+FX.cmup=d=>moveItem(d.id,-1);FX.cmdn=d=>moveItem(d.id,1);
 
 /* ================= init ================= */
 $('#today').textContent=AR(new Date(),{weekday:'long',day:'numeric',month:'long'});

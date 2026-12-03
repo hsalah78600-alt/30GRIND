@@ -1526,5 +1526,19 @@ window.EN={
 "أكل أيام الراحة": "Rest-day food",
 "سعرات وماكروز أيام الراحة (اختياري). لو سبتها فاضية بتاخد نفس أرقام أيام التمرين.": "Rest-day calories and macros (optional). If left empty it uses the training-day numbers.",
 "اختار أيام التمرين من فوق. أكل أيام الراحة تضيفه من التبويب التاني.": "Pick training days above. Add rest-day food from the other tab.",
-"خطة أكلك من المدرب": "Your coach's meal plan"
+"خطة أكلك من المدرب": "Your coach's meal plan",
+"سناك الصبح": "Morning snack",
+"سناك العصر": "Afternoon snack",
+"سناك قبل التمرين": "Pre-workout snack",
+"حرّك الوجبة لفوق": "Move meal up",
+"حرّك الوجبة لتحت": "Move meal down",
+"حرّك الصنف لفوق": "Move item up",
+"حرّك الصنف لتحت": "Move item down",
+"الصق نظام أيام التمرين في الخانة الأولى ونظام أيام الراحة في التانية (أو واحدة بس). الذكاء الاصطناعي هيقسّم كل واحدة على الوجبات والسناكس ويحسب الجرامات والسعرات. تراجعه وتعدّل وبعدين تحفظ.": "Paste the training-day diet in the first box and the rest-day diet in the second (or just one). The AI splits each into meals and snacks and calculates grams and calories. Review, edit, then save.",
+"مثلا:\nفطار: 3 بيضة + 2 توست + خيار\nسناك: موزة\nغداء: 200 جم رز + 150 جم فراخ مشوية\nسناك قبل التمرين: تمر + قهوة\nعشا: زبادي يوناني + 30 جم شوفان": "Example:\nBreakfast: 3 eggs + 2 toast + cucumber\nSnack: banana\nLunch: 200 g rice + 150 g grilled chicken\nPre-workout snack: dates + coffee\nDinner: Greek yogurt + 30 g oats",
+"نظام أيام التمرين": "Training-day diet",
+"نظام أيام الراحة": "Rest-day diet",
+"الصق هنا نظام أيام الراحة": "Paste the rest-day diet here",
+"بنقسّم الأكل… ممكن ياخد دقيقة": "Organizing the food… this may take a minute",
+"اتنظّم جزء بس. ": "Only part was organized. "
 };
