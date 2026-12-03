@@ -190,6 +190,23 @@ const Cloud = {
     try { await s.F.deleteDoc(s.F.doc(s.db, 'boards', coachId, 'e', uid)); } catch (e) {}
   },
 
+  /* تسجيل المدرب نيابةً عن العميل (تمرين/أكل): clog/{coachId}/e/{id} */
+  async addClog(coachId, data) {
+    const s = await sdk();
+    const ref = s.F.doc(s.F.collection(s.db, 'clog', coachId, 'e'));
+    await s.F.setDoc(ref, clean(data));
+    return ref.id;
+  },
+  async myClogs(coachId, uid) {
+    const s = await sdk();
+    const snap = await s.F.getDocs(s.F.query(s.F.collection(s.db, 'clog', coachId, 'e'), s.F.where('uid', '==', uid)));
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+  },
+  async delClog(coachId, id) {
+    const s = await sdk();
+    try { await s.F.deleteDoc(s.F.doc(s.db, 'clog', coachId, 'e', id)); } catch (e) {}
+  },
+
   /* طلبات العميل للمدرب (وجبة خارج الخطة / أسبوع مضغوط): reqs/{coachId}/e/{id} */
   async addRq(coachId, data) {
     const s = await sdk();

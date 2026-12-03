@@ -5454,6 +5454,87 @@ window.__aiX=function(L){
   try{if(C.user&&C.profile){if(isCoach())rqCoachRefresh();else if(myCoach())rqRefresh()}}catch(e){}}}
 }
 
+/* ===== build 70: المدرب يسجّل تمرين/أكل نيابةً عن العميل (من غير ما يدخل حسابه) ===== */
+{
+const NUM=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)&&n>0?n:0};
+const st$=document.createElement('style');st$.textContent='.clgx{border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0}.clgr{display:grid;grid-template-columns:28px 1fr 1fr;gap:6px;align-items:center;margin-top:4px}.clgr input{min-width:0;text-align:center}.clgr b{text-align:center;color:var(--muted)}';
+document.head.appendChild(st$);
+U.clg=U.clg||{};
+const todayK=()=>dkey();
+function clgPlanDays(det){const pg=det&&det.plan&&det.plan.program;return pg&&Array.isArray(pg.days)?pg.days:[]}
+const firstNum=v=>{const m=String(v==null?'':v).match(/\d+(\.\d+)?/);return m?m[0]:''};
+function exBlocks(det,i){
+  const d=clgPlanDays(det)[i];if(!d)return '<div class="muted">'+esc(_('اختار يوم من برنامج العميل.'))+'</div>';
+  return (d.ex||[]).map((id,j)=>{const rx=(d.rx||[])[j]||{},n=Math.max(1,Math.min(10,Math.round(+rx.s)||3));
+    return '<div class="clgx"><b dir="auto">'+esc(exName(id))+'</b>'+(rx.n?'<div class="muted" style="font-size:12px" dir="auto">'+esc(rx.n)+'</div>':'')
+     +Array.from({length:n},(_o,s)=>'<div class="clgr"><b>'+(s+1)+'</b><input id="cl_k_'+j+'_'+s+'" inputmode="decimal" placeholder="'+esc(_('كجم'))+'" value="'+esc(firstNum(rx.w))+'" aria-label="'+esc(_('كجم'))+'"><input id="cl_r_'+j+'_'+s+'" inputmode="numeric" placeholder="'+esc(_('عدّات'))+'" value="'+esc(firstNum(rx.r))+'" aria-label="'+esc(_('عدّات'))+'"></div>').join('')+'</div>'}).join('')}
+function mealList(det,kind){
+  const pl=det&&det.plan||{},L=kind==='r'?(pl.restMeals||[]):(pl.meals||[]);
+  if(!L.length)return '<div class="muted">'+esc(_('مفيش وجبات في خطة العميل للنوع ده.'))+'</div>';
+  const slots=[];L.forEach(x=>{if(slots.indexOf(x.meal)<0)slots.push(x.meal)});
+  return slots.map(m=>'<div class="muted" style="margin-top:8px">'+esc(_(m))+'</div>'+L.filter(x=>x.meal===m).map(x=>'<label class="item" style="gap:8px;cursor:pointer"><input type="checkbox" class="cl_m" data-i="'+esc(x.id)+'"> <span class="grow" dir="auto">'+esc(x.name||'')+(x.g?' · '+fmt(x.g):'')+'<span class="muted num"> · '+fmt(+x.k||0)+' '+esc(_('سعر'))+'</span></span></label>').join('')).join('')}
+function clgHtml(det){
+  const days=clgPlanDays(det),hasR=!!(det.plan&&det.plan.restMeals&&det.plan.restMeals.length);
+  return '<div class="rqf"><h3 style="margin:0 0 4px">🎮 '+esc(_('سجّل نيابةً عن العميل'))+'</h3><div class="muted" style="font-size:12px;margin-bottom:8px">'+esc(_('اللي تسجّله هنا بيظهر عند العميل بعد الحفظ. حسابك زي ما هو.'))+'</div>'
+   +'<label class="f" for="cl_date">'+esc(_('التاريخ'))+'</label><input id="cl_date" type="date" max="'+todayK()+'" value="'+todayK()+'">'
+   +'<div class="chips" style="margin:10px 0"><button class="chip on" data-act="clgtab" data-v="w">🏋️ '+esc(_('تمرين'))+'</button><button class="chip" data-act="clgtab" data-v="m">🍽️ '+esc(_('أكل'))+'</button></div>'
+   +'<div id="cl_w"><label class="f" for="cl_day">'+esc(_('يوم التمرين'))+'</label><select id="cl_day">'+(days.length?days.map((d,i)=>'<option value="'+i+'">'+esc(d.n||('#'+(i+1)))+'</option>').join(''):'<option value="">—</option>')+'</select>'
+   +'<div id="cl_ex">'+(days.length?exBlocks(det,0):'<div class="muted" style="margin-top:6px">'+esc(_('العميل ملوش برنامج تمرين مكتوب في خطته.'))+'</div>')+'</div>'
+   +'<div class="grid2"><div><label class="f" for="cl_dur">'+esc(_('المدة (دقيقة)'))+'</label><input id="cl_dur" inputmode="numeric" maxlength="3" value="45"></div><div><label class="f" for="cl_note">'+esc(_('ملاحظة'))+'</label><input id="cl_note" maxlength="200"></div></div></div>'
+   +'<div id="cl_m" hidden>'+(hasR?'<div class="chips" style="margin:6px 0"><button class="chip on" data-act="clgkind" data-v="t">'+esc(_('يوم تمرين'))+'</button><button class="chip" data-act="clgkind" data-v="r">'+esc(_('يوم راحة'))+'</button></div>':'')+'<div id="cl_ml">'+mealList(det,'t')+'</div></div>'
+   +'<div class="row" style="gap:8px;margin-top:14px"><button class="btn grow" data-act="clgsave" id="cl_go">'+esc(_('حفظ وإظهاره عند العميل'))+'</button><button class="btn line" data-act="fxclose">'+esc(_('إلغاء'))+'</button></div></div>'}
+function addCard(){
+  const c=U.cc&&U.cc.sel,det=U.cc&&U.cc.detail;if(!c||!det||det.loading||det.err||!det.T)return '';
+  return '<div class="card"><button class="btn alt block" data-act="clgopen">🎮 '+esc(_('سجّل نيابةً عن العميل'))+'</button><div class="muted" style="font-size:12px;margin-top:6px">'+esc(_('اعمل التمرين بالمجموعات والأوزان أو علّم وجباته كأنك هو. بيظهر عنده بعد الحفظ.'))+'</div></div>'}
+{const o=vClientDetail;vClientDetail=function(){let h=o.apply(this,arguments);try{h=addCard()+h}catch(e){}return h}}
+FX.clgopen=function(){const det=U.cc&&U.cc.detail;if(!det||!det.T)return;U.clg={kind:'t'};fxOpen(clgHtml(det))};
+FX.clgtab=function(d){const w=$('#cl_w'),m=$('#cl_m');if(!w||!m)return;w.hidden=d.v!=='w';m.hidden=d.v!=='m';
+  document.querySelectorAll('[data-act="clgtab"]').forEach(b=>b.classList.toggle('on',b.dataset.v===d.v))};
+FX.clgkind=function(d){U.clg.kind=d.v;const l=$('#cl_ml');if(l)l.innerHTML=mealList(U.cc.detail,d.v);
+  document.querySelectorAll('[data-act="clgkind"]').forEach(b=>b.classList.toggle('on',b.dataset.v===d.v))};
+document.addEventListener('change',ev=>{const t=ev.target;if(t&&t.id==='cl_day'){const e=$('#cl_ex');if(e)e.innerHTML=exBlocks(U.cc&&U.cc.detail,+t.value)}});
+FX.clgsave=async function(){
+  const c=U.cc&&U.cc.sel,det=U.cc&&U.cc.detail;if(!c||!det)return;
+  const date=($('#cl_date')||{}).value||todayK();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>todayK()){toast(_('التاريخ مش صحيح'));return}
+  const out=[];
+  // التمرين
+  const i=+($('#cl_day')||{}).value,day=clgPlanDays(det)[i];
+  if(day){
+    const ex=(day.ex||[]).map((id,j)=>{const sets=[];for(let s=0;;s++){const k=$('#cl_k_'+j+'_'+s);if(!k)break;const kg=NUM(k.value),rp=Math.round(NUM(($('#cl_r_'+j+'_'+s)||{}).value));if(rp>0)sets.push({kg,reps:rp,pr:false})}return{ex:id,sets}}).filter(e=>e.sets.length);
+    if(ex.length){
+      const now=new Date(),ts=date===todayK()?Date.now():parseKey(date).getTime()+12*36e5;
+      const w={id:'c'+uid(),date,ts,name:day.n||_('تمرين'),dur:Math.max(1,Math.min(300,Math.round(NUM(($('#cl_dur')||{}).value))||45)),exercises:ex,note:(($('#cl_note')||{}).value||'').trim().slice(0,200),
+        sets:ex.reduce((s,e)=>s+e.sets.length,0),volume:ex.reduce((s,e)=>s+e.sets.reduce((t,x)=>t+x.kg*x.reps,0),0),prs:0,by:'coach'};
+      out.push({uid:c.uid,ts:Date.now(),date,w,by:'coach'})}}
+  // الأكل
+  const pl=det.plan||{},L=U.clg.kind==='r'?(pl.restMeals||[]):(pl.meals||[]);
+  const ids=[...document.querySelectorAll('.cl_m:checked')].map(x=>x.dataset.i);
+  if(ids.length){
+    const meals=L.filter(x=>ids.indexOf(x.id)>=0).map(x=>Object.assign(planItemMeal(x),{pid:x.id}));
+    out.push({uid:c.uid,ts:Date.now(),date,meals,by:'coach'})}
+  if(!out.length){toast(_('اكتب عدّات لمجموعة واحدة على الأقل أو علّم وجبة'));return}
+  const go=$('#cl_go');if(go)go.disabled=true;
+  try{for(const d of out)await CLOUD.addClog(C.user.uid,d);fxClose();toast(_('اتسجّل وهيظهر عند العميل ✓'))}
+  catch(e){if(go)go.disabled=false;toast(_('حصلت مشكلة، جرب تاني'))}};
+/* ===== عند العميل: دمج اللي سجّله المدرب ===== */
+U.clgPull={t:0,busy:false};
+function clgPull(){
+  if(isCoach()||!C.user||!C.profile||!C.profile.coachId||!CLOUD.myClogs||U.clgPull.busy)return;
+  if(Date.now()-U.clgPull.t<30000)return;
+  U.clgPull.busy=true;U.clgPull.t=Date.now();const co=C.profile.coachId;
+  CLOUD.myClogs(co,C.user.uid).then(L=>{
+    U.clgPull.busy=false;if(!L.length)return;let nw=0,nm=0;
+    L.sort((a,b)=>a.ts-b.ts).forEach(d=>{
+      if(d.w&&!S.workouts.some(x=>x.id===d.w.id)){S.workouts.push(d.w);nw++}
+      if(Array.isArray(d.meals)&&d.date){const a=S.meals[d.date]=S.meals[d.date]||[];d.meals.forEach(e=>{if(!a.some(x=>x.id===e.id||(e.pid&&x.pid===e.pid))){a.push(e);nm++}})}});
+    S.workouts.sort((a,b)=>a.ts-b.ts);
+    if(nw||nm){save();toast(_('المدرب سجّل لك: ')+(nw?nw+' '+_('تمرين'):'')+(nw&&nm?' + ':'')+(nm?nm+' '+_('وجبة'):''));if(!U.fxOpen)render()}
+    L.forEach(d=>{CLOUD.delClog(co,d.id)})
+  }).catch(()=>{U.clgPull.busy=false})}
+{const o=render;render=function(){o.apply(this,arguments);try{clgPull()}catch(e){}}}
+}
+
 /* ================= init ================= */
 $('#today').textContent=AR(new Date(),{weekday:'long',day:'numeric',month:'long'});
 applyTheme();
