@@ -1623,5 +1623,14 @@ window.EN={
 "اتسجّل وهيظهر عند العميل ✓": "Saved — it will show on the client's side ✓",
 "المدرب سجّل لك: ": "Your coach logged for you: ",
 "وجبة": "meal",
-"عدّات": "Reps"
+"عدّات": "Reps",
+"استنى لحد ما بيانات العميل تتحمّل": "Wait until the client's data loads",
+"أنت داخل كالعميل: ": "Viewing as client: ",
+"حفظ وخروج": "Save & exit",
+"خروج": "Exit",
+"ادخل كالعميل (شاشة العميل بالظبط)": "Enter as client (exact client view)",
+"هتشوف التطبيق زي ما العميل بيشوفه بكل بياناته، وتمرّن وتعلّم الأكل بإيدك. حسابك مبيتغيرش، واللي تحفظه بيظهر عند العميل.": "You'll see the app exactly as the client does, with all their data, and can train and tick meals yourself. Your account stays as is, and whatever you save shows up on the client's side.",
+"مفيش تغييرات تتحفظ": "No changes to save",
+"اتحفظ وهيظهر عند العميل ✓": "Saved — it will show on the client's side ✓",
+"ده وضع العميل: الطلبات بتتبعت من حسابه هو.": "Client view: requests are sent from the client's own account."
 };

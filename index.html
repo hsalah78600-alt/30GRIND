@@ -223,6 +223,16 @@ document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl
 {const ap=document.getElementById('app');if(ap){ap.lang=LANG;ap.dir=LANG==='ar'?'rtl':'ltr'}
  const lb=document.getElementById('langbtn');if(lb){lb.textContent=LANG==='ar'?'EN':'\u0639\u0631\u0628\u064a';lb.setAttribute('aria-label',LANG==='ar'?'Switch to English':'\u0627\u0644\u062a\u0628\u062f\u064a\u0644 \u0625\u0644\u0649 \u0627\u0644\u0639\u0631\u0628\u064a\u0629');
   lb.onclick=()=>{try{localStorage.setItem('hassanfit.lang',LANG==='ar'?'en':'ar')}catch(e){};location.reload()}}}const $=s=>document.querySelector(s);
+const WNW={'صدر':'Chest','ضهر':'Back','ظهر':'Back','كتف':'Shoulders','اكتاف':'Shoulders','أكتاف':'Shoulders','دراع':'Arms','ذراع':'Arms','دراعات':'Arms','دراعين':'Arms','رجل':'Legs','رجلين':'Legs','ارجل':'Legs','أرجل':'Legs','رجليه':'Legs','تراي':'Triceps','ترايسبس':'Triceps','باي':'Biceps','بايسبس':'Biceps','بطن':'Abs','معدة':'Abs','سواعد':'Forearms','ساعد':'Forearms','كارديو':'Cardio','جسم':'Body','كامل':'Full','فول':'Full','بادي':'Body','علوي':'Upper','سفلي':'Lower','دفع':'Push','سحب':'Pull','يوم':'Day','اليوم':'Day','جلسة':'Session','تمرين':'Workout','تمارين':'Workout','تمرينة':'Workout','راحة':'Rest','برنامج':'Program','البرنامج':'Program','المدرب':'Coach','الأسبوع':'Week','اسبوع':'Week','أسبوع':'Week','أول':'1st','اول':'1st','الأول':'1st','الاول':'1st','تاني':'2nd','ثاني':'2nd','الثاني':'2nd','التاني':'2nd','تالت':'3rd','ثالث':'3rd','الثالث':'3rd','التالت':'3rd','رابع':'4th','الرابع':'4th','خامس':'5th','الخامس':'5th','سادس':'6th','أ':'A','ب':'B','ج':'C','مع':'with','و':'&','تقوية':'Strength','قوة':'Strength','عضلات':'Muscles','مقاومة':'Resistance','خفيف':'Light','ثقيل':'Heavy','هيبرتروفي':'Hypertrophy','حرق':'Fat burn','دهون':'Fat','لياقة':'Fitness','مرونة':'Mobility','إطالة':'Stretching','مؤخرة':'Glutes','فخذ':'Thighs','سمانة':'Calves','ترابيس':'Traps','جانبي':'Side','أمامي':'Front','خلفي':'Rear','المنزل':'Home','البيت':'Home','جيم':'Gym'};
+const AD={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
+function wn(s){
+  s=String(s==null?'':s);if(LANG!=='en'||!/[\u0600-\u06FF]/.test(s))return s;
+  const w=_(s);if(w!==s)return w;
+  const tk=t=>{t=t.replace(/[٠-٩]/g,c=>AD[c]);if(!/[\u0600-\u06FF]/.test(t))return t;
+    if(WNW[t])return WNW[t];const t2=t.replace(/^ال/,'');if(WNW[t2])return WNW[t2];
+    if(t.length>2&&t[0]==='و'){const r=t.slice(1);if(WNW[r])return '& '+WNW[r];if(WNW[r.replace(/^ال/,'')])return '& '+WNW[r.replace(/^ال/,'')]}
+    return t};
+  return s.replace(/[\u0600-\u06FF٠-٩]+/g,tk).replace(/\s+/g,' ').trim()}
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n||0).toLocaleString('en');
 const f1=n=>(Math.round((n||0)*10)/10).toString();
@@ -342,7 +352,7 @@ const WD=[_('الأحد'),_('الإثنين'),_('الثلاثاء'),_('الأر�
 const activePlan=()=>{const p=(C.plan&&!(C.profile&&C.profile.role==='client'&&!C.profile.coachId))?C.plan:null;return p&&window.__dayHook?window.__dayHook(p):p};
 function syncPlanProgram(){
   const pg=C.plan&&C.plan.program;
-  if(pg&&Array.isArray(pg.days)&&pg.days.length){PROGRAMS.coach={n:_('برنامج المدرب')+(pg.name?': '+pg.name:''),sets:+pg.sets>0?+pg.sets:undefined,days:pg.days.map(d=>({n:d.n||_('يوم'),ex:(d.ex||[]).slice()}))}}
+  if(pg&&Array.isArray(pg.days)&&pg.days.length){PROGRAMS.coach={n:_('برنامج المدرب')+(pg.name?': '+wn(pg.name):''),sets:+pg.sets>0?+pg.sets:undefined,days:pg.days.map(d=>({n:wn(d.n)||_('يوم'),ex:(d.ex||[]).slice()}))}}
   else delete PROGRAMS.coach;
   if(!PROGRAMS[S.profile.program])S.profile.program='ppl';
 }
@@ -584,7 +594,7 @@ function vHome(){
   const ws=weekStats();const goal=+S.profile.weekGoal||4;
   let h=ntInboxHtml()+homeNotice()+planCards('home')+'<div class="card"><div class="streak"><div class="flame num">'+n+'</div><div><h3 style="margin:0">'+(n?_('يوم متتالي'):_('ابدأ سلسلتك النهاردة'))+'</h3><div class="muted">'+(set.has(k)?_('نشاطك النهاردة اتسجّل'):_('لسه معملتش نشاط النهاردة'))+'</div></div></div>'+weekDots(set)+
    _('<div class="row sp muted" style="margin-top:12px"><span>هدف الأسبوع</span><span class="num">')+ws.n+' / '+goal+'</span></div><div class="bar'+(ws.n>=goal?' ok':'')+'" style="margin-top:4px"><i style="width:'+Math.min(100,ws.n/goal*100)+'%"></i></div></div>';
-  if(S.active)h+=_('<div class="card"><h3>تمرين شغّال: ')+esc(S.active.name)+'</h3><div class="muted" style="margin-bottom:12px">'+activeSets(S.active)+_n(activeSets(S.active),' مجموعة اتسجلت</div><button class="btn block" data-act="tab" data-v="train">كمّل التمرين</button></div>');
+  if(S.active)h+=_('<div class="card"><h3>تمرين شغّال: ')+esc(wn(S.active.name))+'</h3><div class="muted" style="margin-bottom:12px">'+activeSets(S.active)+_n(activeSets(S.active),' مجموعة اتسجلت</div><button class="btn block" data-act="tab" data-v="train">كمّل التمرين</button></div>');
   else h+=_('<div class="card"><div class="muted">تمرين النهاردة · ')+esc(pr.n)+'</div><h3 style="margin:2px 0 8px">'+esc(day.n)+'</h3><div class="muted" style="margin-bottom:12px">'+day.ex.map(exName).join(' · ')+'</div><button class="btn block" data-act="start" data-i="'+i+_('">ابدأ التمرين</button></div>');
   const pct=Math.min(100,tot.k/t.kcal*100);
   h+=_('<div class="card"><div class="row sp"><h3 style="margin:0">أكل النهاردة</h3><button class="btn alt sm" data-act="tab" data-v="food">سجّل أكل</button></div><div class="row sp" style="margin:10px 0 6px"><span class="num"><b style="font-size:22px">')+fmt(tot.k)+'</b> <span class="muted">/ '+fmt(t.kcal)+_(' سعر</span></span><span class="muted">بروتين ')+fmt(tot.p)+' / '+t.p+_(' جم</span></div><div class="bar"><i style="width:')+pct+'%"></i></div></div>';
@@ -603,15 +613,15 @@ function vTrain(){
   if(S.active)return vActive();
   const {pr,i}=nextDay();
   let h=planCards('train')+_('<h2>اختار تمرينك</h2><div class="muted" style="margin:-6px 2px 10px">البرنامج: ')+esc(pr.n)+_(' (غيّره من الإعدادات)</div>');
-  pr.days.forEach((d,j)=>{h+='<div class="card"><div class="row sp"><div class="grow"><h3 style="margin:0">'+esc(d.n)+(j===i?_(' <span class="tag">الجاي</span>'):'')+'</h3><div class="muted">'+d.ex.map(exName).join(' · ')+'</div></div><button class="btn sm" data-act="start" data-i="'+j+_('">ابدأ</button></div></div>')});
+  pr.days.forEach((d,j)=>{h+='<div class="card"><div class="row sp"><div class="grow"><h3 style="margin:0">'+esc(wn(d.n))+(j===i?_(' <span class="tag">الجاي</span>'):'')+'</h3><div class="muted">'+d.ex.map(exName).join(' · ')+'</div></div><button class="btn sm" data-act="start" data-i="'+j+_('">ابدأ</button></div></div>')});
   h+=_('<div class="grid2" style="margin-bottom:12px"><button class="btn line" data-act="startEmpty">تمرين فاضي</button><button class="btn line" data-act="repeat"')+(S.workouts.length?'':' disabled')+_('>كرّر آخر تمرين</button></div>');
   h+=_('<div class="row sp"><h2 style="margin:10px 2px">روتيناتي</h2><button class="btn alt sm" data-act="newroutine">+ روتين جديد</button></div>');
   if(!S.routines.length)h+=_('<div class="card muted">لسه معندكش روتينات. اعمل روتين بتمارينك.</div>');
-  S.routines.forEach(r=>{h+='<div class="card"><div class="row sp"><div class="grow"><h3 style="margin:0">'+esc(r.name)+'</h3><div class="muted">'+r.ex.map(exName).join(' · ')+'</div></div></div><div class="row" style="margin-top:10px"><button class="btn sm" data-act="startroutine" data-id="'+r.id+_('">ابدأ</button><button class="btn alt sm" data-act="editroutine" data-id="')+r.id+_('">تعديل</button><button class="btn danger sm" data-act="delroutine" data-id="')+r.id+_('">مسح</button></div></div>')});
+  S.routines.forEach(r=>{h+='<div class="card"><div class="row sp"><div class="grow"><h3 style="margin:0">'+esc(wn(r.name))+'</h3><div class="muted">'+r.ex.map(exName).join(' · ')+'</div></div></div><div class="row" style="margin-top:10px"><button class="btn sm" data-act="startroutine" data-id="'+r.id+_('">ابدأ</button><button class="btn alt sm" data-act="editroutine" data-id="')+r.id+_('">تعديل</button><button class="btn danger sm" data-act="delroutine" data-id="')+r.id+_('">مسح</button></div></div>')});
   h+=_('<h2>السجل</h2>');
   if(!S.workouts.length)h+=_('<div class="card muted">لسه مفيش تمارين. أول تمرين هيظهر هنا.</div>');
   S.workouts.slice().reverse().slice(0,15).forEach(w=>{
-    h+='<div class="card"><div class="row sp"><h3 style="margin:0">'+esc(w.name)+(w.prs?' <span class="pill">'+w.prs+_n(w.prs,' رقم قياسي</span>'):'')+'</h3><span class="row"><button class="x" data-act="editw" data-id="'+w.id+_('" aria-label="تعديل">✎</button><button class="x" data-act="delw" data-id="')+w.id+_('" aria-label="مسح">✕</button></span></div><div class="muted">')+esc(fmtDate(w.date))+' · '+w.dur+_(' دقيقة · ')+w.sets+_n(w.sets,' مجموعة · ')+fmt(w.volume)+_(' كجم</div><div class="muted" style="margin-top:6px">')+w.exercises.map(e=>esc(exName(e.ex))+' '+e.sets.map(s=>(s.kg||0)+'×'+(s.reps||0)).slice(0,5).join(_('، '))).join('<br>')+'</div>'+(w.note?'<div style="margin-top:6px">'+esc(w.note)+'</div>':'')+'</div>'});
+    h+='<div class="card"><div class="row sp"><h3 style="margin:0">'+esc(wn(w.name))+(w.prs?' <span class="pill">'+w.prs+_n(w.prs,' رقم قياسي</span>'):'')+'</h3><span class="row"><button class="x" data-act="editw" data-id="'+w.id+_('" aria-label="تعديل">✎</button><button class="x" data-act="delw" data-id="')+w.id+_('" aria-label="مسح">✕</button></span></div><div class="muted">')+esc(fmtDate(w.date))+' · '+w.dur+_(' دقيقة · ')+w.sets+_n(w.sets,' مجموعة · ')+fmt(w.volume)+_(' كجم</div><div class="muted" style="margin-top:6px">')+w.exercises.map(e=>esc(exName(e.ex))+' '+e.sets.map(s=>(s.kg||0)+'×'+(s.reps||0)).slice(0,5).join(_('، '))).join('<br>')+'</div>'+(w.note?'<div style="margin-top:6px">'+esc(w.note)+'</div>':'')+'</div>'});
   return h;
 }
 
@@ -619,7 +629,7 @@ function vActive(){
   const a=S.active;
   if(a.pending)return vPending(a);
   let h='<div class="rest" id="restbar"'+(U.rest?'':' hidden')+_('><div class="row sp"><b>راحة <span class="num" id="resttime">00:00</span></b><span class="row"><button class="btn sm" data-act="restadd" data-v="-15">−15</button><button class="btn sm" data-act="restadd" data-v="15">+15</button><button class="btn sm" data-act="restskip">تخطي</button></span></div></div>');
-  h+='<div style="margin:14px 2px 8px"><h2 style="margin:0">'+esc(a.name)+_('</h2><div class="muted">مدة التمرين <span class="num" id="elapsed">00:00</span> · ')+activeSets(a)+_n(activeSets(a),' مجموعة · ')+fmt(activeVol(a))+_(' كجم</div></div>');
+  h+='<div style="margin:14px 2px 8px"><h2 style="margin:0">'+esc(wn(a.name))+_('</h2><div class="muted">مدة التمرين <span class="num" id="elapsed">00:00</span> · ')+activeSets(a)+_n(activeSets(a),' مجموعة · ')+fmt(activeVol(a))+_(' كجم</div></div>');
   a.exercises.forEach((e,i)=>{
     const lp=lastPerf(e.ex);
     h+='<div class="card"><div class="row sp"><div class="grow"><h3 style="margin:0">'+esc(exName(e.ex))+'</h3><div class="muted">'+(lp?_('آخر مرة: ')+lp.kg+_(' كجم × ')+lp.reps:_('أول مرة تسجله'))+'</div></div>'+(exLib(e.ex)?'<button class="x" data-act="exinfo" data-id="'+esc(e.ex)+_('" aria-label="شرح التمرين">▶</button>'):'')+'<button class="x" data-act="rmex" data-i="'+i+_('" aria-label="شيل التمرين">✕</button></div><div class="colhead"><span>#</span><span>كجم</span><span>عدّات</span><span></span></div>');
@@ -1198,7 +1208,7 @@ function offSearch(q){
 /* ----- sex field, pending workout, auto macros in "new food" form ----- */
 const sexOf=c=>{const v=(c&&(c.sex||(c.summary&&c.summary.sex)))||'';return v==='m'||v==='f'?v:'u'};
 function vPending(a){
-  let h='<div style="margin:14px 2px 8px"><h2 style="margin:0">'+esc(a.name)+'</h2><div class="muted">'+_('اختار تمارينك وبعدين دوس ابدأ التمرين')+'</div></div>';
+  let h='<div style="margin:14px 2px 8px"><h2 style="margin:0">'+esc(wn(a.name))+'</h2><div class="muted">'+_('اختار تمارينك وبعدين دوس ابدأ التمرين')+'</div></div>';
   a.exercises.forEach((e,i)=>{h+='<div class="card"><div class="row sp"><b>'+esc(exName(e.ex))+'</b><button class="x" data-act="rmex" data-i="'+i+'" aria-label="'+_('شيل التمرين')+'">✕</button></div></div>'});
   h+='<button class="btn line block" data-act="openpick" data-v="active" style="margin-bottom:10px">'+_('+ أضف تمرين')+'</button>';
   h+='<div class="grid2"><button class="btn block" data-act="beginw"'+(a.exercises.length?'':' disabled')+'>'+_('ابدأ التمرين')+'</button><button class="btn danger block" data-act="cancelyes">'+_('إلغاء')+'</button></div>';
@@ -1802,7 +1812,7 @@ function vClientDetail(){
   const days=[];for(let i=6;i>=0;i--){const dd=new Date();dd.setDate(dd.getDate()-i);days.push(dd)}
   const DN=[_('أحد'),_('اثنين'),_('ثلاثاء'),_('أربع'),_('خميس'),_('جمعة'),_('سبت')];
   h+=_('<div class="card"><h3>حجم التمرين آخر 7 أيام (كجم)</h3>')+bars(days.map(x=>T.workouts.filter(w=>w.date===dkey(x)).reduce((a,w)=>a+w.volume,0)),days.map(x=>DN[x.getDay()]),6)+'</div>';
-  h+=_('<div class="card"><h3>آخر تمارين</h3>')+(T.workouts.length?T.workouts.slice().reverse().slice(0,8).map(w=>'<div class="item"><div class="grow"><b>'+esc(w.name)+'</b>'+(w.prs?' <span class="pill">'+w.prs+_n(w.prs,' رقم قياسي</span>'):'')+'<div class="muted">'+esc(fmtDate(w.date))+' · '+w.dur+_(' دقيقة · ')+w.sets+_n(w.sets,' مجموعة · ')+fmt(w.volume)+_(' كجم</div><div class="muted">')+w.exercises.map(e=>esc(exN(e.ex))+' '+e.sets.map(x=>(x.kg||0)+'×'+(x.reps||0)).slice(0,4).join(_('، '))).join('<br>')+'</div>'+(w.note?'<div class="wnote" style="margin-top:4px">📝 '+esc(w.note)+'</div>':'')+'</div></div>').join(''):_('<div class="muted">مفيش تمارين لسه.</div>'))+'</div>';
+  h+=_('<div class="card"><h3>آخر تمارين</h3>')+(T.workouts.length?T.workouts.slice().reverse().slice(0,8).map(w=>'<div class="item"><div class="grow"><b>'+esc(wn(w.name))+'</b>'+(w.prs?' <span class="pill">'+w.prs+_n(w.prs,' رقم قياسي</span>'):'')+'<div class="muted">'+esc(fmtDate(w.date))+' · '+w.dur+_(' دقيقة · ')+w.sets+_n(w.sets,' مجموعة · ')+fmt(w.volume)+_(' كجم</div><div class="muted">')+w.exercises.map(e=>esc(exN(e.ex))+' '+e.sets.map(x=>(x.kg||0)+'×'+(x.reps||0)).slice(0,4).join(_('، '))).join('<br>')+'</div>'+(w.note?'<div class="wnote" style="margin-top:4px">📝 '+esc(w.note)+'</div>':'')+'</div></div>').join(''):_('<div class="muted">مفيش تمارين لسه.</div>'))+'</div>';
   if(T.cardio.length)h+=_('<div class="card"><h3>كارديو</h3>')+T.cardio.slice().reverse().slice(0,5).map(x=>'<div class="item"><div class="grow"><b>'+esc((CARDIO.find(k=>k[0]===x.type)||[0,x.type])[1])+'</b><div class="muted">'+esc(fmtDate(x.date))+' · '+x.min+_(' دقيقة')+(x.km?' · '+x.km+_(' كم'):'')+' · '+fmt(x.kcal)+_(' سعر</div></div></div>')).join('')+'</div>';
   const kc=days.map(x=>Math.round(sumDay(T.meals,dkey(x)).k));
   const logged=days.filter(x=>(T.meals[dkey(x)]||[]).length);
@@ -1951,7 +1961,7 @@ function vCal(){
   const ws=S.workouts.filter(w=>w.date===c.sel),cs=S.cardio.filter(w=>w.date===c.sel),ml=dayTotals(c.sel);
   h+='<div class="card"><h3>'+esc(fmtDate(c.sel))+'</h3>';
   if(!ws.length&&!cs.length&&!dayMeals(c.sel).length)h+=_('<div class="muted">مفيش نشاط مسجل اليوم ده.</div>');
-  ws.forEach(w=>{h+='<div class="item"><div class="grow"><b>'+esc(w.name)+'</b><div class="muted">'+w.dur+_(' دقيقة · ')+w.sets+_n(w.sets,' مجموعة · ')+fmt(w.volume)+_(' كجم</div></div></div>')});
+  ws.forEach(w=>{h+='<div class="item"><div class="grow"><b>'+esc(wn(w.name))+'</b><div class="muted">'+w.dur+_(' دقيقة · ')+w.sets+_n(w.sets,' مجموعة · ')+fmt(w.volume)+_(' كجم</div></div></div>')});
   cs.forEach(w=>{h+='<div class="item"><div class="grow"><b>'+esc((CARDIO.find(x=>x[0]===w.type)||[0,w.type])[1])+'</b><div class="muted">'+w.min+_(' دقيقة · ')+fmt(w.kcal)+_(' سعر</div></div></div>')});
   if(dayMeals(c.sel).length)h+=_('<div class="item"><div class="grow"><b>الأكل</b><div class="muted">')+fmt(ml.k)+_(' سعر · بروتين ')+fmt(ml.p)+_(' جم</div></div></div>');
   return h+'</div>';
@@ -2943,7 +2953,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='68';
+const APP_BUILD='74';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -5239,7 +5249,7 @@ function rqRefresh(force){
   if(!myCoach()||U.rq.busy||!CLOUD.myRqs)return;
   if(!force&&Date.now()-U.rq.t<45000)return;
   U.rq.busy=true;U.rq.t=Date.now();
-  CLOUD.myRqs(C.profile.coachId,C.user.uid).then(L=>{
+  CLOUD.myRqs(C.profile.coachId,U.imp?U.imp.uid:C.user.uid).then(L=>{
     L.sort((a,b)=>b.ts-a.ts);const prev=U.rq.mine;U.rq.mine=L;U.rq.busy=false;
     const seen=S.settings.rqSeen=S.settings.rqSeen||{};let news=0;
     L.forEach(r=>{if(r.st==='done'&&!seen[r.id]){seen[r.id]=1;if(U.rq.init)news++}});
@@ -5286,7 +5296,7 @@ async function rqSend(data,title,body){
   try{pushNotify(co,(data.name||_('عميل'))+(isVip(C.profile)?' ⭐':'')+' · '+title,body,'rq-'+C.user.uid)}catch(e){}
   rqRefresh(true)}
 FX.rqoff=async function(d,btn){
-  if(!myCoach())return;
+  if(!myCoach())return;if(U.imp){toast(_('ده وضع العميل: الطلبات بتتبعت من حسابه هو.'));return}
   const txt=(($('#rq_txt')||{}).value||'').trim(),note=(($('#rq_note')||{}).value||'').trim();
   const k=Math.round(NUM(($('#rq_k')||{}).value)),p=NUM(($('#rq_p')||{}).value),c=NUM(($('#rq_c')||{}).value),f=NUM(($('#rq_f')||{}).value);
   const need=!!($('#rq_need')||{}).checked,img=U.rq.img||null;
@@ -5301,7 +5311,7 @@ FX.rqoff=async function(d,btn){
     U.rq.img=null;fxClose();toast(_('اتبعتت للمدرب. وجبة واحدة لا تفسد الخطة 💚'));render()}
   catch(e){if(go)go.disabled=false;toast(_('حصلت مشكلة، جرب تاني'))}};
 FX.rqwk=async function(){
-  if(!myCoach())return;
+  if(!myCoach())return;if(U.imp){toast(_('ده وضع العميل: الطلبات بتتبعت من حسابه هو.'));return}
   const days=Math.max(1,Math.min(7,Math.round(NUM(($('#rq_d')||{}).value)))),mins=Math.round(NUM(($('#rq_m')||{}).value)),why=(($('#rq_why')||{}).value||'').trim();
   if(mins<10||mins>240){toast(_('اكتب مدة الجلسة بالدقايق (من 10 إلى 240)'));return}
   const go=$('#rq_go');if(go)go.disabled=true;
@@ -5520,19 +5530,90 @@ FX.clgsave=async function(){
 /* ===== عند العميل: دمج اللي سجّله المدرب ===== */
 U.clgPull={t:0,busy:false};
 function clgPull(){
-  if(isCoach()||!C.user||!C.profile||!C.profile.coachId||!CLOUD.myClogs||U.clgPull.busy)return;
+  if(U.imp||isCoach()||!C.user||!C.profile||!C.profile.coachId||!CLOUD.myClogs||U.clgPull.busy)return;
   if(Date.now()-U.clgPull.t<30000)return;
   U.clgPull.busy=true;U.clgPull.t=Date.now();const co=C.profile.coachId;
   CLOUD.myClogs(co,C.user.uid).then(L=>{
     U.clgPull.busy=false;if(!L.length)return;let nw=0,nm=0;
     L.sort((a,b)=>a.ts-b.ts).forEach(d=>{
       if(d.w&&!S.workouts.some(x=>x.id===d.w.id)){S.workouts.push(d.w);nw++}
+      if(Array.isArray(d.del)&&d.date&&S.meals[d.date]){const n0=S.meals[d.date].length;S.meals[d.date]=S.meals[d.date].filter(x=>d.del.indexOf(x.id)<0);nm+=n0-S.meals[d.date].length}
+      if(d.pt&&typeof d.pt==='object'){Object.keys(d.pt).forEach(k=>{const v=d.pt[k];
+        if(k==='arr'){Object.keys(v||{}).forEach(a=>{if(!Array.isArray(S[a]))S[a]=[];(v[a]||[]).forEach(it=>{if(!S[a].some(x=>JSON.stringify(x)===JSON.stringify(it))){S[a].push(it);nm++}})})}
+        else if(v&&typeof v==='object'&&S[k]&&typeof S[k]==='object'&&!Array.isArray(S[k])){Object.keys(v).forEach(dk=>{S[k][dk]=v[dk];nm++})}})}
       if(Array.isArray(d.meals)&&d.date){const a=S.meals[d.date]=S.meals[d.date]||[];d.meals.forEach(e=>{if(!a.some(x=>x.id===e.id||(e.pid&&x.pid===e.pid))){a.push(e);nm++}})}});
     S.workouts.sort((a,b)=>a.ts-b.ts);
-    if(nw||nm){save();toast(_('المدرب سجّل لك: ')+(nw?nw+' '+_('تمرين'):'')+(nw&&nm?' + ':'')+(nm?nm+' '+_('وجبة'):''));if(!U.fxOpen)render()}
+    if(nw||nm){save();toast(_('المدرب سجّل لك: ')+(nw?nw+' '+_('تمرين'):'')+(nw&&nm?' + ':'')+(nm?nm+' '+_('تحديث'):''));if(!U.fxOpen)render()}
     L.forEach(d=>{CLOUD.delClog(co,d.id)})
   }).catch(()=>{U.clgPull.busy=false})}
 {const o=render;render=function(){o.apply(this,arguments);try{clgPull()}catch(e){}}}
+}
+
+/* ===== build 70: "ادخل كالعميل" — المدرب يشوف ويستخدم تطبيق العميل بالظبط من غير ما يخرج من حسابه ===== */
+{
+const st$=document.createElement('style');
+st$.textContent='#impbar{position:fixed;top:0;left:0;right:0;z-index:70;display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 6px max(10px,env(safe-area-inset-left,0px));background:#b45309;color:#fff;font-size:13px}'
+ +'#impbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#impbar button{border:0;border-radius:8px;padding:6px 10px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}'
+ +'#impbar .s{background:#fff;color:#92400e}#impbar .x{background:#00000033;color:#fff}body.imp #main{padding-top:calc(46px + env(safe-area-inset-top,0px))}';
+document.head.appendChild(st$);
+const BLOCK=/^(set|add|upd|del|write|send|create|remove|reset|reauth|sign|watch)/;
+{const o=isCoach;isCoach=function(){return U.imp?false:o.apply(this,arguments)}}
+{const o=gate;gate=function(){return U.imp?null:o.apply(this,arguments)}}
+{const o=saveLocal;saveLocal=function(){if(U.imp)return;return o.apply(this,arguments)}}
+{const o=schedSync;schedSync=function(){if(U.imp)return;return o.apply(this,arguments)}}
+{const o=runSync;runSync=function(){if(U.imp)return Promise.resolve();return o.apply(this,arguments)}}
+{const o=pushNotify;pushNotify=function(){if(U.imp)return Promise.resolve();return o.apply(this,arguments)}}
+const clone=x=>JSON.parse(JSON.stringify(x));
+function guardCloud(on){
+  if(on){U.imp.cl={};Object.keys(CLOUD).forEach(k=>{if(typeof CLOUD[k]==='function'&&BLOCK.test(k)){U.imp.cl[k]=CLOUD[k];CLOUD[k]=function(){return Promise.resolve(k.indexOf('watch')===0?function(){}:null)}}})}
+  else if(U.imp&&U.imp.cl){Object.keys(U.imp.cl).forEach(k=>{CLOUD[k]=U.imp.cl[k]})}}
+FX.impenter=function(){
+  const c=U.cc&&U.cc.sel,det=U.cc&&U.cc.detail;if(!c||!det||!det.T||det.loading||det.err){toast(_('استنى لحد ما بيانات العميل تتحمّل'));return}
+  if(U.imp)return;
+  U.imp={uid:c.uid,name:c.name||'',orig:JSON.stringify(det.T),keep:{S:S,prof:C.profile,plan:C.plan,msgs:C.msgs,rq:U.rq.mine}};
+  guardCloud(true);
+  S=clone(det.T);S.tab='home';S.sub=null;S.active=null;S.settings=Object.assign({},S.settings,{introPending:0,introDone:1,ob3:1});
+  C.profile=Object.assign({},c,{role:'client'});C.plan=det.plan||null;C.msgs=[];U.rq.mine=[];U.rq.t=0;U.fxOpen=false;
+  try{syncPlanProgram()}catch(e){}
+  document.body.classList.add('imp');render();window.scrollTo(0,0)};
+function impExit(){
+  if(!U.imp)return;const k=U.imp.keep;guardCloud(false);
+  S=k.S;C.profile=k.prof;C.plan=k.plan;C.msgs=k.msgs;U.rq.mine=k.rq||[];U.rq.t=0;U.imp=null;U.modal=null;U.rest=null;
+  document.body.classList.remove('imp');const b=$('#impbar');if(b)b.remove();
+  try{syncPlanProgram()}catch(e){}
+  U.cc.tab='clients';render();window.scrollTo(0,0)}
+FX.impexit=function(){impExit()};
+const J=x=>JSON.stringify(x);
+function impDiff(){
+  const O=JSON.parse(U.imp.orig),N=S,docs=[],today=dkey(),uid=U.imp.uid,mk=(date,o)=>Object.assign({uid,ts:Date.now(),date:date||today,by:'coach'},o);
+  const oldW=new Set((O.workouts||[]).map(w=>w.id));
+  (N.workouts||[]).filter(w=>!oldW.has(w.id)).forEach(w=>docs.push(mk(w.date,{w:Object.assign({},w,{by:'coach'})})));
+  const dates=new Set(Object.keys(O.meals||{}).concat(Object.keys(N.meals||{})));
+  dates.forEach(d=>{const a=(O.meals||{})[d]||[],b=(N.meals||{})[d]||[],ai=new Set(a.map(x=>x.id)),bi=new Set(b.map(x=>x.id));
+    const add=b.filter(x=>!ai.has(x.id)),del=a.filter(x=>!bi.has(x.id)).map(x=>x.id);
+    if(add.length||del.length){const o={};if(add.length)o.meals=add.slice(0,60);if(del.length)o.del=del.slice(0,60);docs.push(mk(d,o))}});
+  const pt={arr:{}};
+  ['water','sleep','mood','habits'].forEach(k=>{const a=O[k],b=N[k];if(b&&typeof b==='object'&&!Array.isArray(b)){const ch={};Object.keys(b).forEach(d=>{if(J((a||{})[d])!==J(b[d]))ch[d]=b[d]});if(Object.keys(ch).length)pt[k]=ch}});
+  ['weights','measures','cardio'].forEach(k=>{const a=(O[k]||[]).map(J),nw=(N[k]||[]).filter(x=>a.indexOf(J(x))<0);if(nw.length)pt.arr[k]=nw.slice(0,40)});
+  if(!Object.keys(pt.arr).length)delete pt.arr;
+  if(Object.keys(pt).length)docs.push(mk(today,{pt}));
+  return docs}
+FX.impsave=async function(){
+  if(!U.imp)return;const docs=impDiff();
+  if(!docs.length){toast(_('مفيش تغييرات تتحفظ'));return}
+  const add=U.imp.cl&&U.imp.cl.addClog,me=C.user&&C.user.uid;if(!add){toast(_('حصلت مشكلة، جرب تاني'));return}
+  try{for(const d of docs)await add.call(CLOUD,me,d);toast(_('اتحفظ وهيظهر عند العميل ✓'));
+    U.imp.orig=J(S)}catch(e){toast(_('حصلت مشكلة، جرب تاني'));return}};
+FX.impdone=async function(){if(!U.imp)return;if(impDiff().length)await FX.impsave();impExit()};
+function paintBar(){
+  let b=$('#impbar');
+  if(!U.imp){if(b)b.remove();document.body.classList.remove('imp');return}
+  if(!b){b=document.createElement('div');b.id='impbar';document.body.appendChild(b)}
+  b.innerHTML='<b>👁 '+esc(_('أنت داخل كالعميل: '))+esc(U.imp.name)+'</b><button class="s" data-act="impsave">'+esc(_('حفظ'))+'</button><button class="x" data-act="impdone">'+esc(_('حفظ وخروج'))+'</button><button class="x" data-act="impexit">'+esc(_('خروج'))+'</button>'}
+{const o=render;render=function(){o.apply(this,arguments);try{paintBar()}catch(e){}}}
+{const o=vClientDetail;vClientDetail=function(){let h=o.apply(this,arguments);
+  try{const det=U.cc&&U.cc.detail;if(U.cc.sel&&det&&det.T&&!det.loading&&!det.err)h='<div class="card"><button class="btn block" data-act="impenter">👁 '+esc(_('ادخل كالعميل (شاشة العميل بالظبط)'))+'</button><div class="muted" style="font-size:12px;margin-top:6px">'+esc(_('هتشوف التطبيق زي ما العميل بيشوفه بكل بياناته، وتمرّن وتعلّم الأكل بإيدك. حسابك مبيتغيرش، واللي تحفظه بيظهر عند العميل.'))+'</div></div>'+h}catch(e){}
+  return h}}
 }
 
 /* ================= init ================= */
