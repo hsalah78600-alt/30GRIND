@@ -224,9 +224,13 @@ document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl
  const lb=document.getElementById('langbtn');if(lb){lb.textContent=LANG==='ar'?'EN':'\u0639\u0631\u0628\u064a';lb.setAttribute('aria-label',LANG==='ar'?'Switch to English':'\u0627\u0644\u062a\u0628\u062f\u064a\u0644 \u0625\u0644\u0649 \u0627\u0644\u0639\u0631\u0628\u064a\u0629');
   lb.onclick=()=>{try{localStorage.setItem('hassanfit.lang',LANG==='ar'?'en':'ar')}catch(e){};location.reload()}}}const $=s=>document.querySelector(s);
 const WNW={'صدر':'Chest','ضهر':'Back','ظهر':'Back','كتف':'Shoulders','اكتاف':'Shoulders','أكتاف':'Shoulders','دراع':'Arms','ذراع':'Arms','دراعات':'Arms','دراعين':'Arms','رجل':'Legs','رجلين':'Legs','ارجل':'Legs','أرجل':'Legs','رجليه':'Legs','تراي':'Triceps','ترايسبس':'Triceps','باي':'Biceps','بايسبس':'Biceps','بطن':'Abs','معدة':'Abs','سواعد':'Forearms','ساعد':'Forearms','كارديو':'Cardio','جسم':'Body','كامل':'Full','فول':'Full','بادي':'Body','علوي':'Upper','سفلي':'Lower','دفع':'Push','سحب':'Pull','يوم':'Day','اليوم':'Day','جلسة':'Session','تمرين':'Workout','تمارين':'Workout','تمرينة':'Workout','راحة':'Rest','برنامج':'Program','البرنامج':'Program','المدرب':'Coach','الأسبوع':'Week','اسبوع':'Week','أسبوع':'Week','أول':'1st','اول':'1st','الأول':'1st','الاول':'1st','تاني':'2nd','ثاني':'2nd','الثاني':'2nd','التاني':'2nd','تالت':'3rd','ثالث':'3rd','الثالث':'3rd','التالت':'3rd','رابع':'4th','الرابع':'4th','خامس':'5th','الخامس':'5th','سادس':'6th','أ':'A','ب':'B','ج':'C','مع':'with','و':'&','تقوية':'Strength','قوة':'Strength','عضلات':'Muscles','مقاومة':'Resistance','خفيف':'Light','ثقيل':'Heavy','هيبرتروفي':'Hypertrophy','حرق':'Fat burn','دهون':'Fat','لياقة':'Fitness','مرونة':'Mobility','إطالة':'Stretching','مؤخرة':'Glutes','فخذ':'Thighs','سمانة':'Calves','ترابيس':'Traps','جانبي':'Side','أمامي':'Front','خلفي':'Rear','المنزل':'Home','البيت':'Home','جيم':'Gym'};
+const WNA={'chest':'صدر','back':'ضهر','shoulder':'كتف','shoulders':'كتف','delts':'كتف','arm':'دراع','arms':'دراع','leg':'رجل','legs':'رجل','triceps':'ترايسبس','tricep':'ترايسبس','biceps':'بايسبس','bicep':'بايسبس','abs':'بطن','core':'بطن','forearms':'سواعد','cardio':'كارديو','body':'جسم','full':'كامل','upper':'علوي','lower':'سفلي','push':'دفع','pull':'سحب','day':'يوم','session':'جلسة','workout':'تمرين','training':'تمرين','rest':'راحة','program':'برنامج','week':'أسبوع','glutes':'مؤخرة','thighs':'فخذ','calves':'سمانة','traps':'ترابيس','hypertrophy':'هيبرتروفي','strength':'قوة','power':'قوة','home':'المنزل','gym':'جيم','light':'خفيف','heavy':'ثقيل','a':'أ','b':'ب','c':'ج','and':'و','with':'مع'};
 const AD={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
 function wn(s){
-  s=String(s==null?'':s);if(LANG!=='en'||!/[\u0600-\u06FF]/.test(s))return s;
+  s=String(s==null?'':s);
+  if(LANG==='ar'){if(!/[A-Za-z]/.test(s))return s;
+    return s.replace(/[A-Za-z]+/g,t=>{const k=t.toLowerCase();return WNA[k]||t}).replace(/\s*&\s*/g,' و').replace(/\s+/g,' ').trim()}
+  if(LANG!=='en'||!/[\u0600-\u06FF]/.test(s))return s;
   const w=_(s);if(w!==s)return w;
   const tk=t=>{t=t.replace(/[٠-٩]/g,c=>AD[c]);if(!/[\u0600-\u06FF]/.test(t))return t;
     if(WNW[t])return WNW[t];const t2=t.replace(/^ال/,'');if(WNW[t2])return WNW[t2];
@@ -2953,7 +2957,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='74';
+const APP_BUILD='75';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -5574,7 +5578,7 @@ FX.impenter=function(){
   guardCloud(true);
   S=clone(det.T);S.tab='home';S.sub=null;S.active=null;S.settings=Object.assign({},S.settings,{introPending:0,introDone:1,ob3:1});
   C.profile=Object.assign({},c,{role:'client'});C.plan=det.plan||null;C.msgs=[];U.rq.mine=[];U.rq.t=0;U.fxOpen=false;
-  try{syncPlanProgram()}catch(e){}
+  try{syncPlanProgram();const pl=C.plan;if(pl){const tg=pl.targets||{};if(+tg.waterL>0)S.profile.waterL=+tg.waterL;if(+pl.weekGoal>0)S.profile.weekGoal=+pl.weekGoal;if(PROGRAMS.coach)S.profile.program='coach'}}catch(e){}
   document.body.classList.add('imp');render();window.scrollTo(0,0)};
 function impExit(){
   if(!U.imp)return;const k=U.imp.keep;guardCloud(false);
