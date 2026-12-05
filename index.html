@@ -2957,7 +2957,7 @@ setTimeout(offlineUi,0);
 window.sysUpdate=sysUpdate;window.offlineUi=offlineUi;
 
 /* ===== splash, tour, about footer, a11y ===== */
-const APP_BUILD='75';
+const APP_BUILD='76';
 (function(){const t=document.getElementById('toast');if(t){t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
   const hide=()=>{const s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(()=>s.remove(),450)}};
   requestAnimationFrame(()=>setTimeout(hide,350));setTimeout(hide,3500);
@@ -5180,7 +5180,7 @@ function calcResHtml(){
 function calcCard(){
   const c=calcInit();
   return '<div class="card" id="calccard"><h3 style="margin:0 0 6px">🧮 '+esc(_('حاسبة السعرات والماكروز'))+'</h3>'
-   +'<div class="grid2"><div><label class="f" for="cc_sex">'+esc(_('النوع'))+'</label><select id="cc_sex" data-cc="sex"><option value="m"'+(c.sex==='m'?' selected':'')+'>'+esc(_('ذكر'))+'</option><option value="f"'+(c.sex==='f'?' selected':'')+'>'+esc(_('أنثى'))+'</option></select></div>'
+   +'<div class="grid2"><div><label class="f" for="cc_sex">'+esc(_('الجنس'))+'</label><select id="cc_sex" data-cc="sex"><option value="m"'+(c.sex==='m'?' selected':'')+'>'+esc(_('ذكر'))+'</option><option value="f"'+(c.sex==='f'?' selected':'')+'>'+esc(_('أنثى'))+'</option></select></div>'
    +'<div><label class="f" for="cc_age">'+esc(_('السن'))+'</label><input id="cc_age" data-cc="age" inputmode="numeric" maxlength="3" value="'+esc(c.age)+'"></div>'
    +'<div><label class="f" for="cc_h">'+esc(_('الطول (سم)'))+'</label><input id="cc_h" data-cc="height" inputmode="numeric" maxlength="3" value="'+esc(c.height)+'"></div>'
    +'<div><label class="f" for="cc_w">'+esc(_('الوزن (كجم)'))+'</label><input id="cc_w" data-cc="weight" inputmode="decimal" maxlength="5" value="'+esc(c.weight)+'"></div>'
@@ -5224,7 +5224,7 @@ function openIntro(i){
 FX.introgo=function(d){openIntro(+d.i)};
 function introMark(){try{S.settings.introPending=1;save()}catch(e){}}
 {const r0=render;render=function(){const r=r0.apply(this,arguments);
-  try{if(C.user&&C.profile&&!isCoach()){if(U.hadCoach===false&&C.profile.coachId)introMark();U.hadCoach=!!C.profile.coachId}}catch(e){}
+  try{if(C.user&&C.profile&&!isCoach()){if(U.hadCoach===false&&C.profile.coachId)introMark();U.hadCoach=!!C.profile.coachId;if(C.profile.coachId&&!S.settings.introDone&&!S.settings.introPending&&!(S.workouts||[]).length&&!Object.keys(S.meals||{}).some(k=>(S.meals[k]||[]).length))introMark()}}catch(e){}
   try{if(!isCoach()&&C.user&&C.profile&&C.profile.coachId&&S.settings&&S.settings.introPending&&!U.introTimer&&!document.getElementById('fxov')){
     U.introTimer=setTimeout(()=>{U.introTimer=0;if(S.settings.introPending&&!document.getElementById('fxov')){S.settings.introPending=0;S.settings.introDone=1;save();openIntro(0)}},350)}}catch(e){}
   return r}}
@@ -5247,7 +5247,6 @@ st$.textContent='.rqf label.f{margin-top:8px}.rqf textarea{width:100%}.rqmac{dis
  +'.sumg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 12px}';
 document.head.appendChild(st$);
 
-function pushProf(){}
 /* ========== 2) طلبات العميل ========== */
 function rqRefresh(force){
   if(!myCoach()||U.rq.busy||!CLOUD.myRqs)return;
@@ -5437,6 +5436,18 @@ FX.rqwkedit=function(d){
   else o.apply(this,arguments)}
  try{syncPlanProgram()}catch(e){}}
 
+/* ========== حفظ الخطة من المدرب ما يمسحش تعديل اليوم (adj) ولا جدول الأسبوع المضغوط (wkx) ========== */
+{const s0=saveClientPlan;saveClientPlan=function(){
+  const C0=CLOUD,orig=C0&&C0.setPlan;let patched=false;
+  try{if(orig){C0.setPlan=function(uid,plan){
+    try{const old=(U.cc&&U.cc.detail&&U.cc.detail.plan)||{};
+      if(old.adj&&old.adj.d===dkey()&&!plan.adj)plan.adj=old.adj;
+      if(old.wkx&&old.wkx.wk===wkKey()&&!plan.wkx)plan.wkx=old.wkx}catch(e){}
+    return orig.call(C0,uid,plan)};patched=true}}catch(e){}
+  const p=s0.apply(this,arguments);
+  if(patched)try{C0.setPlan=orig}catch(e){}
+  return p}}
+
 /* ========== 6) النسخة الاحتياطية + تقرير الأسبوع + المساعد + ملخصات ========== */
 {const o=backupObj;backupObj=function(){const b=o.apply(this,arguments);try{if(U.rq&&U.rq.mine&&U.rq.mine.length)b.requests=U.rq.mine.map(r=>{const x=Object.assign({},r);delete x.img;return x})}catch(e){}return b}}
 {const o=weekText;weekText=function(R){let t=o.apply(this,arguments);
@@ -5517,7 +5528,7 @@ FX.clgsave=async function(){
   if(day){
     const ex=(day.ex||[]).map((id,j)=>{const sets=[];for(let s=0;;s++){const k=$('#cl_k_'+j+'_'+s);if(!k)break;const kg=NUM(k.value),rp=Math.round(NUM(($('#cl_r_'+j+'_'+s)||{}).value));if(rp>0)sets.push({kg,reps:rp,pr:false})}return{ex:id,sets}}).filter(e=>e.sets.length);
     if(ex.length){
-      const now=new Date(),ts=date===todayK()?Date.now():parseKey(date).getTime()+12*36e5;
+      const ts=date===todayK()?Date.now():parseKey(date).getTime()+12*36e5;
       const w={id:'c'+uid(),date,ts,name:day.n||_('تمرين'),dur:Math.max(1,Math.min(300,Math.round(NUM(($('#cl_dur')||{}).value))||45)),exercises:ex,note:(($('#cl_note')||{}).value||'').trim().slice(0,200),
         sets:ex.reduce((s,e)=>s+e.sets.length,0),volume:ex.reduce((s,e)=>s+e.sets.reduce((t,x)=>t+x.kg*x.reps,0),0),prs:0,by:'coach'};
       out.push({uid:c.uid,ts:Date.now(),date,w,by:'coach'})}}
@@ -5539,13 +5550,15 @@ function clgPull(){
   U.clgPull.busy=true;U.clgPull.t=Date.now();const co=C.profile.coachId;
   CLOUD.myClogs(co,C.user.uid).then(L=>{
     U.clgPull.busy=false;if(!L.length)return;let nw=0,nm=0;
+    const DK=/^\d{4}-\d{2}-\d{2}$/,PK=['water','sleep','mood','habits'],AK=['weights','measures','cardio'];
     L.sort((a,b)=>a.ts-b.ts).forEach(d=>{
-      if(d.w&&!S.workouts.some(x=>x.id===d.w.id)){S.workouts.push(d.w);nw++}
-      if(Array.isArray(d.del)&&d.date&&S.meals[d.date]){const n0=S.meals[d.date].length;S.meals[d.date]=S.meals[d.date].filter(x=>d.del.indexOf(x.id)<0);nm+=n0-S.meals[d.date].length}
-      if(d.pt&&typeof d.pt==='object'){Object.keys(d.pt).forEach(k=>{const v=d.pt[k];
-        if(k==='arr'){Object.keys(v||{}).forEach(a=>{if(!Array.isArray(S[a]))S[a]=[];(v[a]||[]).forEach(it=>{if(!S[a].some(x=>JSON.stringify(x)===JSON.stringify(it))){S[a].push(it);nm++}})})}
-        else if(v&&typeof v==='object'&&S[k]&&typeof S[k]==='object'&&!Array.isArray(S[k])){Object.keys(v).forEach(dk=>{S[k][dk]=v[dk];nm++})}})}
-      if(Array.isArray(d.meals)&&d.date){const a=S.meals[d.date]=S.meals[d.date]||[];d.meals.forEach(e=>{if(!a.some(x=>x.id===e.id||(e.pid&&x.pid===e.pid))){a.push(e);nm++}})}});
+      if(!d||typeof d.date!=='string'||!DK.test(d.date))return;
+      if(d.w&&typeof d.w==='object'&&typeof d.w.id==='string'&&!S.workouts.some(x=>x.id===d.w.id)){S.workouts.push(d.w);nw++}
+      if(Array.isArray(d.del)&&S.meals[d.date]){const n0=S.meals[d.date].length;S.meals[d.date]=S.meals[d.date].filter(x=>d.del.indexOf(x.id)<0);nm+=n0-S.meals[d.date].length}
+      if(d.pt&&typeof d.pt==='object'){
+        PK.forEach(k=>{const v=d.pt[k];if(v&&typeof v==='object'&&!Array.isArray(v)){if(!S[k]||typeof S[k]!=='object'||Array.isArray(S[k]))S[k]={};Object.keys(v).forEach(dk=>{if(DK.test(dk)){S[k][dk]=v[dk];nm++}})}});
+        const ar=d.pt.arr;if(ar&&typeof ar==='object')AK.forEach(a=>{if(!Array.isArray(ar[a]))return;if(!Array.isArray(S[a]))S[a]=[];ar[a].forEach(it=>{if(it&&typeof it==='object'&&!S[a].some(x=>JSON.stringify(x)===JSON.stringify(it))){S[a].push(it);nm++}})})}
+      if(Array.isArray(d.meals)){const a=S.meals[d.date]=S.meals[d.date]||[];d.meals.forEach(e=>{if(e&&typeof e==='object'&&typeof e.id==='string'&&!a.some(x=>x.id===e.id||(e.pid&&x.pid===e.pid))){a.push(e);nm++}})}});
     S.workouts.sort((a,b)=>a.ts-b.ts);
     if(nw||nm){save();toast(_('المدرب سجّل لك: ')+(nw?nw+' '+_('تمرين'):'')+(nw&&nm?' + ':'')+(nm?nm+' '+_('تحديث'):''));if(!U.fxOpen)render()}
     L.forEach(d=>{CLOUD.delClog(co,d.id)})
@@ -5566,6 +5579,7 @@ const BLOCK=/^(set|add|upd|del|write|send|create|remove|reset|reauth|sign|watch)
 {const o=saveLocal;saveLocal=function(){if(U.imp)return;return o.apply(this,arguments)}}
 {const o=schedSync;schedSync=function(){if(U.imp)return;return o.apply(this,arguments)}}
 {const o=runSync;runSync=function(){if(U.imp)return Promise.resolve();return o.apply(this,arguments)}}
+{const o=ntPush;ntPush=function(){if(U.imp)return;return o.apply(this,arguments)}}
 {const o=pushNotify;pushNotify=function(){if(U.imp)return Promise.resolve();return o.apply(this,arguments)}}
 const clone=x=>JSON.parse(JSON.stringify(x));
 function guardCloud(on){
@@ -5574,15 +5588,15 @@ function guardCloud(on){
 FX.impenter=function(){
   const c=U.cc&&U.cc.sel,det=U.cc&&U.cc.detail;if(!c||!det||!det.T||det.loading||det.err){toast(_('استنى لحد ما بيانات العميل تتحمّل'));return}
   if(U.imp)return;
-  U.imp={uid:c.uid,name:c.name||'',orig:JSON.stringify(det.T),keep:{S:S,prof:C.profile,plan:C.plan,msgs:C.msgs,rq:U.rq.mine}};
+  U.imp={uid:c.uid,name:c.name||'',orig:JSON.stringify(det.T),keep:{S:S,prof:C.profile,plan:C.plan,msgs:C.msgs,rq:U.rq.mine,nt:NT.items}};
   guardCloud(true);
   S=clone(det.T);S.tab='home';S.sub=null;S.active=null;S.settings=Object.assign({},S.settings,{introPending:0,introDone:1,ob3:1});
-  C.profile=Object.assign({},c,{role:'client'});C.plan=det.plan||null;C.msgs=[];U.rq.mine=[];U.rq.t=0;U.fxOpen=false;
+  C.profile=Object.assign({},c,{role:'client'});C.plan=det.plan||null;C.msgs=[];NT.items=[];U.rq.mine=[];U.rq.t=0;U.fxOpen=false;
   try{syncPlanProgram();const pl=C.plan;if(pl){const tg=pl.targets||{};if(+tg.waterL>0)S.profile.waterL=+tg.waterL;if(+pl.weekGoal>0)S.profile.weekGoal=+pl.weekGoal;if(PROGRAMS.coach)S.profile.program='coach'}}catch(e){}
   document.body.classList.add('imp');render();window.scrollTo(0,0)};
 function impExit(){
   if(!U.imp)return;const k=U.imp.keep;guardCloud(false);
-  S=k.S;C.profile=k.prof;C.plan=k.plan;C.msgs=k.msgs;U.rq.mine=k.rq||[];U.rq.t=0;U.imp=null;U.modal=null;U.rest=null;
+  S=k.S;C.profile=k.prof;C.plan=k.plan;C.msgs=k.msgs;NT.items=k.nt||[];U.rq.mine=k.rq||[];U.rq.t=0;U.imp=null;U.modal=null;U.rest=null;
   document.body.classList.remove('imp');const b=$('#impbar');if(b)b.remove();
   try{syncPlanProgram()}catch(e){}
   U.cc.tab='clients';render();window.scrollTo(0,0)}
